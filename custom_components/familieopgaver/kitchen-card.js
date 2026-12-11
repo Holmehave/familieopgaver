@@ -60,6 +60,23 @@ button{
   cursor:pointer;
   transition:opacity .15s ease;
 }
+.complete-icon-button{
+  min-width:76px;
+  min-height:76px;
+  width:76px;
+  height:76px;
+  padding:8px;
+  display:grid;
+  place-items:center;
+  flex-shrink:0;
+}
+.complete-icon-button img{
+  display:block;
+  width:56px;
+  height:56px;
+  object-fit:contain;
+  pointer-events:none;
+}
 button:focus-visible,summary:focus-visible{
   outline:2px solid var(--fo-accent);
   outline-offset:3px;
@@ -193,9 +210,23 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       }
       row.append(left);
       if(task.status==="open" && task.visible_now) {
-        row.append(foButton("Udført",()=>this._action("complete",
+        const done=foButton("Udført",()=>this._action("complete",
           {child_id:chosen.id,task_id:task.id},
-          `Har ${chosen.name} udført: ${task.title}?`),this._busy));
+          `Har ${chosen.name} udført: ${task.title}?`),this._busy);
+        // Asset comes from the actual Familieopgaver application over its
+        // API. Preserve the text button when an older backend has no icon.
+        const image=this._data.complete_icon_image;
+        if(typeof image==="string" && image.startsWith("data:image/svg+xml;base64,")) {
+          const thumb=document.createElement("img");
+          thumb.src=image;
+          thumb.alt="";
+          thumb.setAttribute("aria-hidden","true");
+          done.replaceChildren(thumb);
+          done.classList.add("complete-icon-button");
+          done.setAttribute("aria-label","Udført");
+          done.title="Udført";
+        }
+        row.append(done);
       } else {
         row.append(foText("span",FO_LABELS[task.status]||task.status,"pill"));
       }
