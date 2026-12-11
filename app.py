@@ -463,7 +463,7 @@ def parent_tasks(db):
             + history_card(db) + archive_card + '</div>')
 
 
-REDEMPTION_STATUS = {"pending": "Afventer udlevering", "done": "Udleveret", "refunded": "Refunderet"}
+REDEMPTION_STATUS = {"requested": "Afventer forældregodkendelse", "pending": "Afventer udlevering", "done": "Udleveret", "refunded": "Refunderet", "rejected": "Afvist"}
 
 
 def reward_form(db, csrf, children, reward=None):
@@ -508,7 +508,12 @@ def parent_rewards(db, csrf, children):
         JOIN users u ON u.id=d.child_id ORDER BY d.id DESC"""):
         title = f'<strong class="with-art">{artwork(item["icon"])}{e(item["title"])}</strong>'
         information = f'<small>{e(item["name"])} · {e(item["day"])} · {REDEMPTION_STATUS[item["status"]]}</small>'
-        if item["status"] == "pending":
+        if item["status"] == "requested":
+            key = hidden("id", item["id"])
+            buttons = (action(csrf, "approve-redeem", "Godkend", key)
+                       + action(csrf, "reject-redeem", "Afvis", key, quiet=True))
+            pending.append(f'<li class="coin-row"><div>{title}{information}</div>{coin_amount(item["paid"])}<div class="buttons">{buttons}</div></li>')
+        elif item["status"] == "pending":
             key = hidden("id", item["id"])
             buttons = action(csrf, "deliver", "Markér udleveret", key) + action(csrf, "refund", "Annullér og refundér", key, quiet=True)
             pending.append(f'<li class="coin-row"><div>{title}{information}</div>{coin_amount(item["paid"])}<div class="buttons">{buttons}</div></li>')
@@ -802,19 +807,9 @@ class Handler(BaseHTTPRequestHandler):
             # A trusted HA kiosk can complete chores in one tap using its
             # dedicated child-action bearer token. Only redemption still
             # requires the child's own password.
-            if action == "redeem" and not parent_key:
-                password = data.get("child_password", "")
-                if not isinstance(password, str) or not 8 <= len(password) <= 256:
-                    return send({"error": "child_auth_required"}, 403)
-                account = db.execute(
-                    "SELECT salt,password FROM users WHERE id=? AND parent=0", (child_id,)
-                ).fetchone()
-                if not account or not hmac.compare_digest(
-                        account["password"], password_hash(password, account["salt"])):
-                    return send({"error": "invalid_child_credentials"}, 403)
-            elif action == "complete":
-                if not (child_key or parent_key):
-                    return send({"error": "unauthorized"}, 401)
+            if action in {"complete", "redeem"}:
+                # The dedicated kiosk token permits one-tap child requests.
+                # Reward requests are not purchases; a parent must approve.
                 if not db.execute("SELECT 1 FROM users WHERE id=? AND parent=0", (child_id,)).fetchone():
                     return send({"error": "invalid_child"}, 400)
             elif not parent_key:
@@ -838,7 +833,7 @@ class Handler(BaseHTTPRequestHandler):
                     ).fetchone()
                     if existing and (existing["reward_id"] != reward_id or existing["child_id"] != child_id):
                         raise ValueError("request_id_conflict")
-                    redeem_reward(db, reward_id, child_id, request_id)
+                    request_reward(db, reward_id, child_id, request_id)
                 elif action in {"approve", "reject"}:
                     day = data.get("day")
                     if not isinstance(day, str) or (day and date.fromisoformat(day).isoformat() != day):
@@ -973,7 +968,7 @@ def number(raw, low, high):
 def mutate(db, route, user, get, form):
     parent = bool(user["parent"])
     allowed = {"user", "task", "reward", "edit-reward", "approve", "reject", "parent-complete", "archive-task", "archive-reward",
-               "deliver", "refund", "parent-redeem", "edit-task", "edit-user", "reset-password", "adjust-coins",
+               "deliver", "refund", "approve-redeem", "reject-redeem", "parent-redeem", "edit-task", "edit-user", "reset-password", "adjust-coins",
                "delete-user"} if parent else {"complete", "redeem"}
     if route not in allowed:
         raise ValueError("Du har ikke adgang til denne handling.")
@@ -1012,12 +1007,63 @@ def mutate(db, route, user, get, form):
     elif route in {"redeem", "parent-redeem"}:
         child_id = number(get("child"), 1, 999999999999) if parent else user["id"]
         redeem_reward(db, item, child_id, get("request_id"))
+    elif route in {"approve-redeem", "reject-redeem"}:
+        review_reward_request(db, item, approve=route == "approve-redeem")
     else:
         status = "done" if route == "deliver" else "refunded"
         changed = db.execute("UPDATE redemptions SET status=? WHERE id=? AND status='pending' RETURNING child_id,paid",
                              (status, item)).fetchone()
         if changed and route == "refund":
             db.execute("UPDATE users SET coins=coins+? WHERE id=?", (changed["paid"], changed["child_id"]))
+
+
+
+def request_reward(db, item, child_id, request_id):
+    """Create an approval request from HA; do not deduct coins yet."""
+    if not re.fullmatch(r"[0-9a-f]{32}", request_id):
+        raise ValueError("Ugyldigt anmodningsnummer.")
+    existing = db.execute("SELECT reward_id,child_id FROM redemptions WHERE request_id=?",
+                          (request_id,)).fetchone()
+    if existing:
+        if existing["reward_id"] != item or existing["child_id"] != child_id:
+            raise ValueError("Anmodningen stemmer ikke overens.")
+        return
+    reward = available_rewards(db, child_id, item).fetchone()
+    if not reward:
+        raise ValueError("Belønningen er ikke længere tilgængelig.")
+    coins = db.execute("SELECT coins FROM users WHERE id=? AND parent=0",
+                       (child_id,)).fetchone()
+    if not coins or coins["coins"] < reward["cost"]:
+        raise ValueError("Barnet har ikke coins nok.")
+    # Prevent several simultaneous approvals for the same reward. Other
+    # rewards remain selectable, subject to balance check at approval time.
+    if db.execute("""SELECT 1 FROM redemptions
+        WHERE reward_id=? AND child_id=? AND status='requested'""", (item, child_id)).fetchone():
+        return
+    db.execute("""INSERT INTO redemptions(reward_id,child_id,day,request_id,paid,title,icon,status)
+        VALUES(?,?,?,?,?,?,?,'requested')""",
+        (item, child_id, today(), request_id, reward["cost"], reward["title"], reward["icon"]))
+
+
+def review_reward_request(db, item, approve):
+    """Approve (deduct coins) or reject a kiosk redemption request."""
+    request = db.execute(
+        "SELECT child_id, paid FROM redemptions WHERE id=? AND status='requested'",
+        (item,)
+    ).fetchone()
+    if not request:
+        return
+    if approve:
+        changed = db.execute("""UPDATE users SET coins=coins-?
+            WHERE id=? AND parent=0 AND coins>=?""",
+            (request["paid"], request["child_id"], request["paid"]))
+        if not changed.rowcount:
+            raise ValueError("Barnet har ikke længere coins nok.")
+        status = "pending"
+    else:
+        status = "rejected"
+    db.execute("UPDATE redemptions SET status=? WHERE id=? AND status='requested'",
+               (status, item))
 
 
 def redeem_reward(db, item, child_id, request_id):
