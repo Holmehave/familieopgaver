@@ -55,6 +55,20 @@ class ActionTests(unittest.TestCase):
         app.Handler.api_v1_action(req, app.connect(), urlsplit("/api/v1/actions/" + action))
         return req.response
 
+    def test_shared_troll_thumb_icon_is_published_by_app(self):
+        import xml.etree.ElementTree as ET
+        asset = app.PWA_DIR / "thumb-troll.svg"
+        self.assertTrue(asset.is_file())
+        ET.fromstring(asset.read_text(encoding="utf-8"))
+        self.assertEqual(app.PWA_ASSETS["/pwa/thumb-troll.svg"],
+                         ("thumb-troll.svg", "image/svg+xml"))
+        app.API_KEY = "read-only-test-token"
+        req = FakeHandler("read-only-test-token", {})
+        with app.connect() as db:
+            status, body = app.Handler.api_v1(req, db, urlsplit("/api/v1/overview"))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["action_icons"]["complete"], "/pwa/thumb-troll.svg")
+
     def test_requires_child_password(self):
         status, body = self.action(
             "redeem", {"child_id": self.child_id, "reward_id": self.reward_id, "request_id": "a" * 32}
