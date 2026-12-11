@@ -1,0 +1,23 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Forbind Familieopgaver",
+        "description": "Angiv adresse og API-nøgle til din Familieopgaver-server.",
+        "data": {
+          "url": "Serveradresse",
+          "api_token": "API-nøgle"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan ikke oprette forbindelse",
+      "invalid_auth": "Ugyldig API-nøgle",
+      "invalid_url": "Ugyldig adresse",
+      "invalid_response": "Uventet API-svar"
+    },
+    "abort": {
+      "already_configured": "Denne server er allerede konfigureret"
+    }
+  }
+}
