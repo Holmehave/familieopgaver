@@ -15,10 +15,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "16.0"
+APP_VERSION = "16.1-dev"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
+API_CHILD_ACTION_KEY = os.getenv("HA_CHILD_ACTION_TOKEN", "")
+API_PARENT_ACTION_KEY = os.getenv("HA_PARENT_ACTION_TOKEN", "")
 SECURE = os.getenv("COOKIE_SECURE") == "1"
 STYLE = Path(__file__).with_name("style.css").read_bytes()
 PWA_DIR = Path(__file__).with_name("pwa")
@@ -753,6 +755,108 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, OverflowError):
             return send({"error":"invalid_parameters"},400)
 
+    def api_v1_action(self, db, url):
+        """Mutations for Home Assistant: distinct child/parent keys, no configuration CRUD."""
+        def send(data, status=200):
+            return self.reply(json.dumps(data, ensure_ascii=False).encode(), status,
+                              "application/json; charset=utf-8")
+
+        supplied = self.headers.get("Authorization", "")
+        child_key = bool(API_CHILD_ACTION_KEY) and hmac.compare_digest(
+            supplied.encode(), f"Bearer {API_CHILD_ACTION_KEY}".encode())
+        parent_key = bool(API_PARENT_ACTION_KEY) and hmac.compare_digest(
+            supplied.encode(), f"Bearer {API_PARENT_ACTION_KEY}".encode())
+        if not (child_key or parent_key):
+            return send({"error": "unauthorized"}, 401)
+        if API_CHILD_ACTION_KEY and API_PARENT_ACTION_KEY and hmac.compare_digest(
+                API_CHILD_ACTION_KEY, API_PARENT_ACTION_KEY):
+            return send({"error": "server_configuration_error"}, 503)
+
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 1 <= size <= 4096:
+                raise ValueError("invalid_body")
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+                return send({"error": "expected_json"}, 415)
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError("invalid_body")
+            action = url.path.removeprefix("/api/v1/actions/").strip("/")
+            if action not in {"complete", "redeem", "approve", "reject",
+                              "parent-complete", "adjust-coins", "deliver", "refund"}:
+                return send({"error": "not_found"}, 404)
+
+            def get_id(field):
+                value = data.get(field)
+                if type(value) is not int or not 1 <= value <= 999999999999:
+                    raise ValueError("invalid_" + field)
+                return value
+
+            child_id = get_id("child_id") if action in {
+                "complete", "redeem", "approve", "reject", "parent-complete", "adjust-coins"
+            } else None
+            if action in {"complete", "redeem"} and not parent_key:
+                password = data.get("child_password", "")
+                if not isinstance(password, str) or not 8 <= len(password) <= 256:
+                    return send({"error": "child_auth_required"}, 403)
+                account = db.execute(
+                    "SELECT salt,password FROM users WHERE id=? AND parent=0", (child_id,)
+                ).fetchone()
+                if not account or not hmac.compare_digest(
+                        account["password"], password_hash(password, account["salt"])):
+                    return send({"error": "invalid_child_credentials"}, 403)
+            elif not parent_key:
+                return send({"error": "parent_permission_required"}, 403)
+
+            # Transactions reuse the app's validated business logic.
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                if action == "complete":
+                    submit_completion(db, get_id("task_id"), child_id, today())
+                elif action == "parent-complete":
+                    submit_completion(db, get_id("task_id"), child_id, today(), by_parent=True)
+                elif action == "redeem":
+                    reward_id = get_id("reward_id")
+                    request_id = data.get("request_id")
+                    if not isinstance(request_id, str) or not re.fullmatch(r"[0-9a-f]{32}", request_id):
+                        raise ValueError("invalid_request_id")
+                    existing = db.execute(
+                        "SELECT reward_id,child_id FROM redemptions WHERE request_id=?",
+                        (request_id,)
+                    ).fetchone()
+                    if existing and (existing["reward_id"] != reward_id or existing["child_id"] != child_id):
+                        raise ValueError("request_id_conflict")
+                    redeem_reward(db, reward_id, child_id, request_id)
+                elif action in {"approve", "reject"}:
+                    day = data.get("day")
+                    if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
+                        raise ValueError("invalid_day")
+                    review_completion(db, get_id("task_id"), child_id, day, action)
+                elif action == "adjust-coins":
+                    delta = data.get("delta")
+                    if type(delta) is not int or delta == 0 or not -10000 <= delta <= 10000:
+                        raise ValueError("invalid_delta")
+                    result = db.execute(
+                        "UPDATE users SET coins=coins+? WHERE id=? AND parent=0 AND coins+?>=0",
+                        (delta, child_id, delta)
+                    )
+                    if not result.rowcount:
+                        raise ValueError("invalid_balance_or_child")
+                elif action in {"deliver", "refund"}:
+                    changed = db.execute(
+                        "UPDATE redemptions SET status=? WHERE id=? AND status='pending' "
+                        "RETURNING child_id,paid",
+                        ("done" if action == "deliver" else "refunded", get_id("redemption_id"))
+                    ).fetchone()
+                    if changed and action == "refund":
+                        db.execute("UPDATE users SET coins=coins+? WHERE id=?",
+                                   (changed["paid"], changed["child_id"]))
+            return send({"ok": True, "action": action})
+        except (ValueError, TypeError) as err:
+            return send({"error": "invalid_request", "detail": str(err)}, 400)
+        except sqlite3.IntegrityError:
+            return send({"error": "conflict"}, 409)
+
     def do_GET(self):
         url = urlsplit(self.path)
         route = url.path
@@ -788,7 +892,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(b"Siden findes ikke", status=404, kind="text/plain")
 
     def do_POST(self):
-        route = urlsplit(self.path).path.strip("/")
+        url = urlsplit(self.path)
+        if url.path.startswith("/api/v1/actions/"):
+            with closing(connect()) as db:
+                return self.api_v1_action(db, url)
+        route = url.path.strip("/")
         section = EDIT_ACTION_SECTIONS.get(route)
         tab = "brugere" if section else ACTION_TABS.get(route, "overblik")
         try:
