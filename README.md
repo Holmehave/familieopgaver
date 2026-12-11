@@ -1,23 +1,20 @@
 # Familieopgaver
 
-Dansk, selvhostet familieapp til opgaver, coins og belønninger. Børn har egne logins; voksne administrerer familiemedlemmer, opgaver og belønninger. Appen er en installerbar PWA og leveres til Docker.
-
-> **Status:** Import af v16.0 fra eksisterende installation. Kildekoden skal tilføjes og kontrolleres, før branchen flettes ind i `main`.
+Dansk, selvhostet familieapp med opgaver, coins, belønninger og Home Assistant-integration.
 
 ## Funktioner
 
-- Opgaver med tilknyttede børn, datoer, gentagelser, rotation, tidspunkter og kommentarer.
-- Forældregodkendelse og historik over udførte opgaver.
-- Coins pr. familiemedlem og indløsning af belønninger.
-- Dansk brugerflade med avatarer og ikoner.
-- Læse-API til Home Assistant under `/api/v1/` med Bearer-token.
+- Opgaver til børn, gentagelser, ugentlig rotation, kommentarer og tidsrum.
+- Opgavegodkendelse, coins, belønninger og indløsningshistorik.
+- PWA til mobiltelefoner og tablets.
+- Docker-installation og REST API.
+- Custom integration til Home Assistant gennem Markedsplads.
 
-## Installation
+## Docker-installation
 
 1. Kopiér `.env.example` til `.env`.
-2. Angiv en stærk `ADMIN_PASSWORD` og eventuelt `HA_TOKEN`.
-3. Sæt `BIND_IP` til serverens relevante lokale IP-adresse, hvis appen skal tilgås fra andre enheder.
-4. Start med `docker compose up -d --build`.
+2. Indstil `ADMIN_PASSWORD`, `BIND_IP` og eventuelle API-nøgler.
+3. Kør:
 
 ```bash
 cp .env.example .env
@@ -27,23 +24,29 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Standardport: `8097` (kan ændres i `.env`). Appens data gemmes i et navngivet Docker-volume. Tag backup af volumen før opdatering; brug ikke `docker compose down -v`, medmindre du ønsker at slette data.
+Standardport er `8097`. Brugerdata opbevares i det navngivne Docker-volume `familiedata`. Brug **ikke** `docker compose down -v` ved almindelige opdateringer.
 
-### Home Assistant API
+## Home Assistant – Markedsplads
 
-Angiv `HA_TOKEN` i `.env` og genopret containeren. Brug headeren `Authorization: Bearer <token>`:
+Tilføj `https://github.com/Holmehave/familieopgaver` som et brugerdefineret integrationsrepository i Markedsplads, og installér **Familieopgaver**. Under **Indstillinger → Enheder og tjenester** angives serveradresse og `HA_TOKEN` fra `.env`.
+
+Læseintegrationen viser coins, opgaver og belønninger. Den interaktive køkkenskærm er under udvikling.
+
+## API
+
+Læse-API'et er tilgængeligt med `Authorization: Bearer <HA_TOKEN>`:
 
 ```bash
 curl -H "Authorization: Bearer DIN_API_NØGLE" \
   http://DIN-SERVER:8097/api/v1/overview
 ```
 
-API'et giver aktuelt læseadgang. Der er endnu ikke en udgivet dedikeret Home Assistant-integration.
+Den udvidede v16.1-kode indeholder særskilte skrivehandlinger med egne børne- og forældrenøgler. Se [API-dokumentation](docs/api-v16.1-actions.md). Aktiver ikke skriveadgang på en offentligt tilgængelig eller ukontrolleret kiosk uden adgangskontrol.
 
 ## Sikkerhed
 
-**Upload aldrig `.env`, familiedatabaser, sikkerhedskopier, personlige oplysninger eller private certifikater.** Kun `.env.example` med tomme værdier hører til i Git. Brug HTTPS via en betroet reverse proxy, hvis appen tilgås uden for dit lokale netværk.
+Læg **aldrig** `.env`, API-nøgler, adgangskoder, databaser, backupfiler eller private certifikater på GitHub. Sørg for HTTPS på netværk uden for husstanden.
 
-## Udvikling
+## Projektstatus
 
-Planen er at gøre både Docker-appen og Home Assistant-integrationen til vedligeholdte open source-projekter. En licens tilføjes først, når rettighederne til kode og grafik er gennemgået.
+Appen og Home Assistant-integrationens nye funktioner afprøves fortsat. Oprettelse og redigering af opgaver, belønninger og medlemmer skal ske i selve appen – ikke fra Home Assistant. Licens tilføjes efter kontrol af rettighederne til kode og grafik.
