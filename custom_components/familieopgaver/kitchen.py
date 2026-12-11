@@ -32,6 +32,14 @@ FIELDS = {
 }
 
 
+def _may_approve(entry, user):
+    """Allow HA admins and explicitly authorized parent users only."""
+    if user.is_admin:
+        return True
+    listed = entry.options.get("parent_user_ids", "")
+    return user.id in {part.strip() for part in listed.split(",") if part.strip()}
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): "familieopgaver/data",
     vol.Optional("entry_id"): str,
@@ -40,16 +48,19 @@ FIELDS = {
 async def websocket_data(hass, connection, msg):
     """Provide safe live data to a connected Home Assistant user."""
     coordinators = hass.data.get(DOMAIN, {})
-    coordinator = coordinators.get(msg.get("entry_id")) if msg.get("entry_id") else next(iter(coordinators.values()), None)
-    if coordinator is None:
+    entry_id = msg.get("entry_id") or next(iter(coordinators.keys()), None)
+    coordinator = coordinators.get(entry_id)
+    entry = hass.config_entries.async_get_entry(entry_id) if entry_id else None
+    if coordinator is None or entry is None:
         connection.send_error(msg["id"], "not_found", "Integration not found")
         return
-    connection.send_result(msg["id"], coordinator.data)
+    connection.send_result(msg["id"], {**coordinator.data,
+                                         "can_approve": _may_approve(entry, connection.user)})
 
 
 @websocket_api.websocket_command({
     vol.Required("type"): "familieopgaver/action",
-    vol.Required("entry_id"): str,
+    vol.Optional("entry_id"): str,
     vol.Required("action"): vol.In(CHILD | PARENT),
     vol.Optional("child_id"): int,
     vol.Optional("task_id"): int,
@@ -73,7 +84,7 @@ async def websocket_action(hass, connection, msg):
 
     action = msg["action"]
     is_parent_action = action in PARENT
-    if is_parent_action and not connection.user.is_admin:
+    if is_parent_action and not _may_approve(entry, connection.user):
         connection.send_error(msg["id"], "forbidden", "Administrator role required")
         return
 

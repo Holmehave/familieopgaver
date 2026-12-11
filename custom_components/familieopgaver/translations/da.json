@@ -27,7 +27,8 @@
         "description": "Brug særskilte API-nøgler. Forældrenøglen må aldrig deles med børn.",
         "data": {
           "child_action_token": "API-nøgle til børnehandlinger",
-          "parent_action_token": "API-nøgle til forældrehandlinger"
+          "parent_action_token": "API-nøgle til forældrehandlinger",
+          "parent_user_ids": "Forældrebrugeres Home Assistant-bruger-ID'er (adskilt med komma)"
         }
       }
     }
