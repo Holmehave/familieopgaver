@@ -4,7 +4,7 @@ Dette er **v1.2.0-beta.1**, udviklingsbranch `ha-actions-kitchen-v1`. Ikke frigi
 
 ## Kræver først API v16.1 på appserveren
 
-REST-handlingerne `/api/v1/actions/complete`, `redeem`, `approve`, `reject`, m.fl. findes kun i API-udviklingsbranchen `api-v16-1-actions`. **Opdater ikke Home Assistant-integration til denne version, før API-serveren også er opdateret.**
+REST-handlingerne `/api/v1/actions/complete`, `redeem`, `approve`, `reject` m.fl. findes i **Familieopgaver 16.1** på GitHub `main`. **Docker-serveren skal bygges med denne version, før handlingerne virker.**
 
 På appserveren skal tre forskellige adgangsnøgler bruges:
 - `HA_TOKEN`: den eksisterende læsenøgle.
