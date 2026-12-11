@@ -229,6 +229,26 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                                 _LOGGER.warning("Unable to fetch shared %s action icon", action_name)
                         if asset in self._avatar_cache:
                             payload[f"{action_name}_icon_image"] = self._avatar_cache[asset]
+                    # Shared celebrations are app-owned illustrations. The
+                    # browser receives only safe cached data URIs, never an
+                    # address of the private Docker server.
+                    celebrations = payload.get("celebration_icons", {})
+                    for name in ("complete", "requested", "approved"):
+                        asset = celebrations.get(name) if isinstance(celebrations, dict) else None
+                        if asset != f"/pwa/celebration-{name}.webp":
+                            continue
+                        if asset not in self._avatar_cache:
+                            try:
+                                async with session.get(f"{self.url}{asset}") as picture:
+                                    if picture.status == 200 and picture.content_type == "image/webp":
+                                        blob = await picture.read()
+                                        if len(blob) <= 256 * 1024:
+                                            encoded = base64.b64encode(blob).decode("ascii")
+                                            self._avatar_cache[asset] = f"data:image/webp;base64,{encoded}"
+                            except (aiohttp.ClientError, TimeoutError, ValueError):
+                                _LOGGER.warning("Unable to fetch shared %s celebration image", name)
+                        if asset in self._avatar_cache:
+                            payload[f"celebration_{name}_image"] = self._avatar_cache[asset]
                     # Supplemental records for history and reward fulfilment.
                     # They do not prevent baseline sensors from updating on failure.
                     for name in ("redemptions", "completions", "week"):
