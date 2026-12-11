@@ -1,0 +1,31 @@
+name: Home Assistant integration checks
+
+on:
+  push:
+    branches: [ha-actions-kitchen-v1]
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate Python syntax
+        run: python -m compileall -q custom_components/familieopgaver
+      - name: Validate card JavaScript syntax
+        run: node --check custom_components/familieopgaver/kitchen-card.js
+      - name: Validate JSON manifests and translations
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in Path('custom_components/familieopgaver').rglob('*.json'):
+              json.loads(path.read_text())
+              print('OK', path)
+          PY
