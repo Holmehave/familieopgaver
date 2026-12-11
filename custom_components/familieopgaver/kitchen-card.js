@@ -141,8 +141,8 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
 class FamilieopgaverParentCard extends FamilieopgaverBaseCard {
   _render() {
     const {card}=this._shell("Forældregodkendelser");
-    if(!this._hass?.user?.is_admin) {
-      card.append(foText("p","Log ind i Home Assistant med din egen administratorkonto for at godkende opgaver.","note"));
+    if(!this._data?.can_approve) {
+      card.append(foText("p","Log ind i Home Assistant med din egen forældrebruger for at godkende opgaver.","note"));
       return;
     }
     if(!this._data)return;
