@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "16.3-beta.1"
+APP_VERSION = "16.3-beta.2"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
@@ -28,7 +28,9 @@ ART = json.loads((PWA_DIR / "art/catalog.json").read_text(encoding="utf-8"))
 PWA_ASSETS = {
     "/pwa/coin.webp": ("coin.webp", "image/webp"),
     "/pwa/thumb-troll.svg": ("thumb-troll.svg", "image/svg+xml"),
+    "/pwa/thumb-troll.png": ("thumb-troll.png", "image/png"),
     "/pwa/redeem-troll.svg": ("redeem-troll.svg", "image/svg+xml"),
+    "/pwa/redeem-troll.png": ("redeem-troll.png", "image/png"),
     **{f"/pwa/art/{key}.webp": (f"art/{key}.webp", "image/webp")
        for choices in ART.values() for key in choices},
     "/pwa/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -757,8 +759,8 @@ class Handler(BaseHTTPRequestHandler):
                     ts=c["tasks"]
                     c["statistics"]={"total":len(ts),"done":sum(t["status"]=="done" for t in ts),"pending":sum(t["status"]=="pending" for t in ts),"open":sum(t["status"]=="open" for t in ts)}
                 data={"date":now.date().isoformat(),"children":children,"members":members(),"rewards":rewards(),
-                      "action_icons":{"complete":"/pwa/thumb-troll.svg",
-                                      "redeem":"/pwa/redeem-troll.svg"}}
+                      "action_icons":{"complete":"/pwa/thumb-troll.png",
+                                      "redeem":"/pwa/redeem-troll.png"}}
             elif route == "": data={"api_version":1,"app_version":APP_VERSION,"timezone":str(TZ),"periods":PERIODS,"repeats":REPEATS,"art":ART,"endpoints":["overview","members","tasks","rewards","today","week","schedule","completions","redemptions"]}
             else: return send({"error":"not_found"},404)
             return send(data)
