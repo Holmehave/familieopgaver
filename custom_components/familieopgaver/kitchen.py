@@ -34,12 +34,13 @@ FIELDS = {
 
 @websocket_api.websocket_command({
     vol.Required("type"): "familieopgaver/data",
-    vol.Required("entry_id"): str,
+    vol.Optional("entry_id"): str,
 })
 @websocket_api.async_response
 async def websocket_data(hass, connection, msg):
     """Provide safe live data to a connected Home Assistant user."""
-    coordinator = hass.data.get(DOMAIN, {}).get(msg["entry_id"])
+    coordinators = hass.data.get(DOMAIN, {})
+    coordinator = coordinators.get(msg.get("entry_id")) if msg.get("entry_id") else next(iter(coordinators.values()), None)
     if coordinator is None:
         connection.send_error(msg["id"], "not_found", "Integration not found")
         return
@@ -62,9 +63,10 @@ async def websocket_data(hass, connection, msg):
 @websocket_api.async_response
 async def websocket_action(hass, connection, msg):
     """Proxy an authenticated, role-restricted mutation to the app server."""
-    entry_id = msg["entry_id"]
-    coordinator = hass.data.get(DOMAIN, {}).get(entry_id)
-    entry = hass.config_entries.async_get_entry(entry_id)
+    coordinators = hass.data.get(DOMAIN, {})
+    entry_id = msg.get("entry_id") or next(iter(coordinators.keys()), None)
+    coordinator = coordinators.get(entry_id)
+    entry = hass.config_entries.async_get_entry(entry_id) if entry_id else None
     if coordinator is None or entry is None:
         connection.send_error(msg["id"], "not_found", "Integration not found")
         return
