@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "16.3-beta.2"
+APP_VERSION = "16.4-beta.1"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
@@ -27,6 +27,8 @@ PWA_DIR = Path(__file__).with_name("pwa")
 ART = json.loads((PWA_DIR / "art/catalog.json").read_text(encoding="utf-8"))
 PWA_ASSETS = {
     "/pwa/coin.webp": ("coin.webp", "image/webp"),
+    **{f"/pwa/celebration-{name}.webp": (f"celebration-{name}.webp", "image/webp")
+       for name in ("complete", "requested", "approved")},
     "/pwa/thumb-troll.svg": ("thumb-troll.svg", "image/svg+xml"),
     "/pwa/thumb-troll.png": ("thumb-troll.png", "image/png"),
     "/pwa/redeem-troll.svg": ("redeem-troll.svg", "image/svg+xml"),
@@ -635,10 +637,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def redirect(self, cookie=None, tab=None, section=None):
+    def redirect(self, cookie=None, tab=None, section=None, celebration=None):
         location = f"/?fane={tab}" if tab else "/"
         if section:
             location += f"&sektion={section}"
+        if celebration in ("complete", "requested", "approved"):
+            location += ("&" if "?" in location else "?") + f"celebrate={celebration}"
         headers = [("Location", location)]
         if cookie is not None:
             headers.append(("Set-Cookie", cookie))
@@ -655,7 +659,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
         return {key: item.value for key, item in jar.items()}
 
-    def page(self, db, user=None, csrf="", message="", status=200, tab="overblik", section="medlemmer"):
+    def page(self, db, user=None, csrf="", message="", status=200, tab="overblik", section="medlemmer", celebration=None):
         headers = []
         if user is None:
             csrf = secrets.token_urlsafe(32)
@@ -686,6 +690,15 @@ class Handler(BaseHTTPRequestHandler):
             boundary = datetime.combine(boundary_day, time(next_hour % 24), TZ)
             seconds = max(1, int(boundary.timestamp() - now.timestamp()) + 1)
             refresh = f'<meta http-equiv="refresh" content="{seconds};url=/">'
+        celebration_block = ""
+        if user is not None and celebration in ("complete", "requested", "approved"):
+            heading = {"complete": "Godt klaret!", "requested": "Ønske sendt!", "approved": "Belønning godkendt!"}[celebration]
+            celebration_block = (
+                f'<div class="celebration celebration-{celebration}" role="status" aria-live="polite">'
+                f'<div class="celebration-stars" aria-hidden="true">✦ ✨ ✦</div>'
+                f'<img src="/pwa/celebration-{celebration}.webp" alt="" width="210" height="210">'
+                f'<strong>{heading}</strong></div>'
+            )
         html = f'''<!doctype html><html lang="da"><head><meta charset="utf-8">
         {refresh}<meta name="viewport" content="width=device-width,initial-scale=1">
         <meta name="theme-color" content="#18372f"><title>Familieopgaver</title>
@@ -695,7 +708,7 @@ class Handler(BaseHTTPRequestHandler):
         <link rel="stylesheet" href="/style.css?v={APP_VERSION}"></head><body>
         {topbar}
         <main class="shell {'login' if user is None else ''}">{hero_block}
-        {error}{content}</main></body></html>'''
+        {error}{content}</main>{celebration_block}</body></html>'''
         self.reply(html.encode(), status, headers=headers)
 
     def user(self, db):
@@ -760,7 +773,9 @@ class Handler(BaseHTTPRequestHandler):
                     c["statistics"]={"total":len(ts),"done":sum(t["status"]=="done" for t in ts),"pending":sum(t["status"]=="pending" for t in ts),"open":sum(t["status"]=="open" for t in ts)}
                 data={"date":now.date().isoformat(),"children":children,"members":members(),"rewards":rewards(),
                       "action_icons":{"complete":"/pwa/thumb-troll.png",
-                                      "redeem":"/pwa/redeem-troll.png"}}
+                                      "redeem":"/pwa/redeem-troll.png"},
+                      "celebration_icons":{name:f"/pwa/celebration-{name}.webp"
+                                           for name in ("complete","requested","approved")}}
             elif route == "": data={"api_version":1,"app_version":APP_VERSION,"timezone":str(TZ),"periods":PERIODS,"repeats":REPEATS,"art":ART,"endpoints":["overview","members","tasks","rewards","today","week","schedule","completions","redemptions"]}
             else: return send({"error":"not_found"},404)
             return send(data)
@@ -898,7 +913,8 @@ class Handler(BaseHTTPRequestHandler):
                 tab = query.get("fane", ["overblik"])[0]
                 section = query.get("sektion", ["medlemmer"])[0]
                 return self.page(db, user, token, tab=tab if tab in PARENT_TABS else "overblik",
-                                 section=section if section in EDIT_SECTIONS else "medlemmer")
+                                 section=section if section in EDIT_SECTIONS else "medlemmer",
+                                 celebration=query.get("celebrate", [""])[0])
             self.reply(b"Siden findes ikke", status=404, kind="text/plain")
 
     def do_POST(self):
@@ -959,7 +975,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.redirect(self.cookie("session", "", 0))
             if route == "delete-user" and int(get("id")) == user["id"]:
                 return self.redirect(self.cookie("session", "", 0))
-            self.redirect(tab=tab if user["parent"] else None, section=section if user["parent"] else None)
+            celebration = {
+                "complete": "complete",
+                "redeem": "requested",
+                "approve-redeem": "approved",
+                "parent-redeem": "approved",
+            }.get(route)
+            self.redirect(tab=tab if user["parent"] else None,
+                          section=section if user["parent"] else None,
+                          celebration=celebration)
 
 
 def number(raw, low, high):
