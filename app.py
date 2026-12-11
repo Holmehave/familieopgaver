@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "16.1-beta.1"
+APP_VERSION = "16.2-beta.1"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
