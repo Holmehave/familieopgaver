@@ -34,8 +34,8 @@ ha-card{
 h2{font-size:clamp(1.55rem,1.7vw,2rem);font-weight:750;margin:0;line-height:1.13}
 h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
 .identity{display:flex;align-items:center;gap:16px;min-width:0}
-.avatar{width:clamp(76px,5.2vw,102px);height:clamp(76px,5.2vw,102px);flex-shrink:0;object-fit:cover;border-radius:50%;background:var(--fo-quiet);border:1px solid var(--fo-line)}
-.avatar-fallback{display:grid;place-items:center;font-size:2rem;font-weight:700}
+.avatar{width:clamp(76px,5.2vw,102px);height:clamp(76px,5.2vw,102px);flex-shrink:0;object-fit:contain;border-radius:50%;background:transparent;border:0}
+.avatar-fallback{display:grid;place-items:center;font-size:2rem;font-weight:700;background:var(--fo-quiet);border:1px solid var(--fo-line)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:100px;flex-wrap:wrap}
 .tasks-section{min-height:0}
 .rewards-section{margin-top:auto;padding-top:8px}
@@ -46,7 +46,7 @@ h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
 .item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--fo-line)}
 .item:last-child{border-bottom:0}
 .entry-title{display:flex;align-items:center;gap:12px;min-width:0}
-.entry-art{width:clamp(42px,3vw,54px);height:clamp(42px,3vw,54px);object-fit:contain;flex-shrink:0;border-radius:var(--fluvy-radius-control,var(--ha-button-border-radius,12px));background:var(--fo-quiet)}
+.entry-art{width:clamp(42px,3vw,54px);height:clamp(42px,3vw,54px);object-fit:contain;flex-shrink:0;background:transparent}
 .entry-title .name{min-width:0;overflow-wrap:anywhere}
 .name{font-weight:650;font-size:1.04rem;line-height:1.35}
 .meta{font-size:.94rem;color:var(--fluvy-muted,var(--secondary-text-color));margin-top:5px}
