@@ -2,24 +2,69 @@
  * Parents review pending chores in the original Familieopgaver app.
  */
 const FO_STYLE = `
-:host{display:block;color:var(--primary-text-color)}
-ha-card{display:block;padding:18px;border-radius:16px}
-h2{font-size:1.28rem;margin:0} h3{margin:20px 0 8px;font-size:1.04rem}
+/* Fluvy's palette, card and state tokens inherit through the shadow root.
+   Home Assistant variables are the safe fallback when Fluvy is not selected. */
+:host{
+  display:block;
+  color:var(--fluvy-text,var(--primary-text-color));
+  font-family:var(--paper-font-body1_-_font-family,inherit);
+  --fo-surface:var(--fluvy-card,var(--ha-card-background,var(--card-background-color)));
+  --fo-line:var(--fluvy-edge,var(--fluvy-border,var(--divider-color)));
+  --fo-quiet:var(--fluvy-inset,var(--secondary-background-color,var(--card-background-color)));
+  --fo-accent:var(--fluvy-accent,var(--primary-color));
+  --fo-accent-fill:var(--fluvy-accent-fill,var(--primary-color));
+  --fo-accent-on:var(--fluvy-accent-on-fill,var(--text-primary-color,#fff));
+}
+ha-card{
+  display:block;
+  padding:20px;
+  color:inherit;
+  background:var(--fo-surface);
+  border:1px solid var(--fo-line);
+  border-radius:var(--ha-card-border-radius,20px);
+  box-shadow:var(--ha-card-box-shadow,none);
+}
+h2{font-size:1.28rem;font-weight:650;margin:0}
+h3{margin:20px 0 8px;font-size:1.04rem;font-weight:650}
 .identity{display:flex;align-items:center;gap:12px;min-width:0}
-.avatar{width:62px;height:62px;flex-shrink:0;object-fit:cover;border-radius:50%;background:var(--secondary-background-color,#e4e6e9)}
+.avatar{width:62px;height:62px;flex-shrink:0;object-fit:cover;border-radius:50%;background:var(--fo-quiet);border:1px solid var(--fo-line)}
 .avatar-fallback{display:grid;place-items:center;font-size:1.5rem;font-weight:700}
-.status-pending{color:var(--warning-color,#a66a00);font-weight:600}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.coins{font-weight:750;font-size:1.25rem;white-space:nowrap}
-.item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--divider-color,#ddd)}
+.coins{font-weight:750;font-size:1.25rem;white-space:nowrap;color:var(--fo-accent)}
+.item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--fo-line)}
 .item:last-child{border-bottom:0}
-.name{font-weight:650} .meta{font-size:.87rem;color:var(--secondary-text-color);margin-top:5px}
-button{border:0;border-radius:10px;background:var(--primary-color,#477869);color:white;min-height:44px;padding:9px 13px;font:inherit;cursor:pointer}
+.name{font-weight:650}
+.meta{font-size:.87rem;color:var(--fluvy-muted,var(--secondary-text-color));margin-top:5px}
+button{
+  border:1px solid var(--fluvy-accent-fill-border,var(--fo-accent));
+  border-radius:var(--ha-card-border-radius,12px);
+  background:var(--fo-accent-fill);
+  color:var(--fo-accent-on);
+  min-height:48px;
+  min-width:100px;
+  padding:10px 15px;
+  font:inherit;
+  font-weight:600;
+  cursor:pointer;
+  transition:opacity .15s ease;
+}
+button:focus-visible,summary:focus-visible{
+  outline:2px solid var(--fo-accent);
+  outline-offset:3px;
+}
 button:disabled{opacity:.42;cursor:default}
-.actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
-.note{font-size:.9rem;color:var(--secondary-text-color)}
-.error{color:var(--error-color,#b00020)}
-details{max-width:100%} summary{cursor:pointer} .pill{font-size:.8rem}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.note{font-size:.9rem;color:var(--fluvy-muted,var(--secondary-text-color))}
+.error{color:var(--fluvy-danger,var(--error-color,#b00020))}
+details{max-width:100%}
+summary{cursor:pointer;color:var(--fo-accent)}
+.pill{font-size:.8rem;color:var(--fluvy-warning,var(--warning-color,var(--secondary-text-color)))}
+@media (max-width:430px){
+  ha-card{padding:16px}
+  .item{flex-wrap:wrap}
+  .item>button{margin-left:auto}
+}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
 `;
 const FO_LABELS = {open:"Ikke udført",pending:"Afventer forælder",done:"Godkendt",planned:"Planlagt"};
 const foText = (tag, content, cls) => {
