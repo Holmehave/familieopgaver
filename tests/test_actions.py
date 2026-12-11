@@ -74,6 +74,24 @@ class ActionTests(unittest.TestCase):
             "redeem": "/pwa/redeem-troll.png",
         })
 
+    def test_shared_celebration_artwork_and_api(self):
+        for kind in ("complete", "requested", "approved"):
+            asset = f"/pwa/celebration-{kind}.webp"
+            filename, mime = app.PWA_ASSETS[asset]
+            self.assertEqual(mime, "image/webp")
+            picture = (app.PWA_DIR / filename).read_bytes()
+            self.assertTrue(picture.startswith(b"RIFF"))
+            self.assertEqual(picture[8:12], b"WEBP")
+        app.API_KEY = "read-only-test-token"
+        req = FakeHandler("read-only-test-token", {})
+        with app.connect() as db:
+            status, body = app.Handler.api_v1(req, db, urlsplit("/api/v1/overview"))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["celebration_icons"], {
+            kind: f"/pwa/celebration-{kind}.webp"
+            for kind in ("complete", "requested", "approved")
+        })
+
     def test_reward_request_requires_parent_approval(self):
         payload = {"child_id": self.child_id, "reward_id": self.reward_id,
                    "request_id": "b" * 32}
