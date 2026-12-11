@@ -1,28 +1,52 @@
 # Familieopgaver
 
-Dansk, selvhostet familieapp til opgaver, coins og belønninger.
+Dansk, selvhostet familieapp med opgaver, coins, belønninger og Home Assistant-integration.
 
-## Home Assistant – Marketplace
+## Funktioner
 
-Integrationen kan installeres som et **brugerdefineret repository** i Home Assistant 2026.11 eller nyere:
+- Opgaver til børn, gentagelser, ugentlig rotation, kommentarer og tidsrum.
+- Opgavegodkendelse, coins, belønninger og indløsningshistorik.
+- PWA til mobiltelefoner og tablets.
+- Docker-installation og REST API.
+- Custom integration til Home Assistant gennem Markedsplads.
 
-1. Åbn **Indstillinger → Markedsplads → Tilføj fra link**.
-2. Indsæt `https://github.com/Holmehave/familieopgaver`.
-3. Vælg **Integration**, hvis du bliver bedt om typen, og tryk **Tilføj**.
-4. Åbn Familieopgaver i Markedsplads og vælg **Installér**.
-5. Hvis Home Assistant beder om genstart, så genstart. Tilføj derefter integrationen under **Indstillinger → Enheder og tjenester**.
-6. Angiv Familieopgavers URL (for eksempel `http://DIN-SERVER:8097`) og den `HA_TOKEN`, der er konfigureret på app-serveren.
+## Docker-installation
 
-**Beta:** Første udgave er ikke testet på brugerens Home Assistant. Den er kun til læsning og opdaterer coins og status for dagens opgaver hvert 30. sekund.
+1. Kopiér `.env.example` til `.env`.
+2. Indstil `ADMIN_PASSWORD`, `BIND_IP` og eventuelle API-nøgler.
+3. Kør:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+nano .env
+docker compose up -d --build
+docker compose ps
+```
+
+Standardport er `8097`. Brugerdata opbevares i det navngivne Docker-volume `familiedata`. Brug **ikke** `docker compose down -v` ved almindelige opdateringer.
+
+## Home Assistant – Markedsplads
+
+Tilføj `https://github.com/Holmehave/familieopgaver` som et brugerdefineret integrationsrepository i Markedsplads, og installér **Familieopgaver**. Under **Indstillinger → Enheder og tjenester** angives serveradresse og `HA_TOKEN` fra `.env`.
+
+Læseintegrationen viser coins, opgaver og belønninger. Den interaktive køkkenskærm er under udvikling.
 
 ## API
 
-Integrationen anvender `GET /api/v1/overview` med `Authorization: Bearer <token>`. Den originale Docker-app udvikles i samme projekt; kildekodeimporten ligger foreløbig på branchen `import-v16.0`.
+Læse-API'et er tilgængeligt med `Authorization: Bearer <HA_TOKEN>`:
+
+```bash
+curl -H "Authorization: Bearer DIN_API_NØGLE" \
+  http://DIN-SERVER:8097/api/v1/overview
+```
+
+Den udvidede v16.1-kode indeholder særskilte skrivehandlinger med egne børne- og forældrenøgler. Se [API-dokumentation](docs/api-v16.1-actions.md). Aktiver ikke skriveadgang på en offentligt tilgængelig eller ukontrolleret kiosk uden adgangskontrol.
 
 ## Sikkerhed
 
-Læg aldrig `.env`, API-nøgler, loginoplysninger, databasefiler eller sikkerhedskopier på GitHub. Brug helst lokal netværksadgang mellem Home Assistant og app-serveren.
+Læg **aldrig** `.env`, API-nøgler, adgangskoder, databaser, backupfiler eller private certifikater på GitHub. Sørg for HTTPS på netværk uden for husstanden.
 
-## Status
+## Projektstatus
 
-Version 1.0.0-beta.1 af Home Assistant-integrationen. Planlagte udvidelser omfatter flere entiteter, handlinger (godkend, indløs, redigér) og realtidsopdatering.
+Appen og Home Assistant-integrationens nye funktioner afprøves fortsat. Oprettelse og redigering af opgaver, belønninger og medlemmer skal ske i selve appen – ikke fra Home Assistant. Licens tilføjes efter kontrol af rettighederne til kode og grafik.
