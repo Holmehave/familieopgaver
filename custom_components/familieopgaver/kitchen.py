@@ -22,7 +22,7 @@ CHILD = {"complete", "redeem"}
 PARENT = {"approve", "reject", "parent-complete", "adjust-coins", "deliver", "refund"}
 FIELDS = {
     "complete": ("child_id", "task_id"),
-    "redeem": ("child_id", "reward_id", "child_password"),
+    "redeem": ("child_id", "reward_id"),
     "approve": ("child_id", "task_id", "day"),
     "reject": ("child_id", "task_id", "day"),
     "parent-complete": ("child_id", "task_id"),
