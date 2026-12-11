@@ -68,6 +68,11 @@ class ActionTests(unittest.TestCase):
             status, body = app.Handler.api_v1(req, db, urlsplit("/api/v1/overview"))
         self.assertEqual(status, 200)
         self.assertEqual(body["action_icons"]["complete"], "/pwa/thumb-troll.svg")
+        redeem_asset = app.PWA_DIR / "redeem-troll.svg"
+        ET.fromstring(redeem_asset.read_text(encoding="utf-8"))
+        self.assertEqual(app.PWA_ASSETS["/pwa/redeem-troll.svg"],
+                         ("redeem-troll.svg", "image/svg+xml"))
+        self.assertEqual(body["action_icons"]["redeem"], "/pwa/redeem-troll.svg")
 
     def test_requires_child_password(self):
         status, body = self.action(
