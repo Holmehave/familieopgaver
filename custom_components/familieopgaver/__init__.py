@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import base64
 from pathlib import Path
 import asyncio
 import logging
@@ -54,6 +55,7 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
         )
         self.url = entry.data[CONF_URL].rstrip("/")
         self.token = entry.data[CONF_API_TOKEN]
+        self._avatar_cache: dict[str, str] = {}
 
     async def _async_update_data(self) -> dict:
         session = async_get_clientsession(self.hass)
@@ -69,6 +71,29 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                     payload = await response.json(content_type=None)
                     if not isinstance(payload, dict) or not isinstance(payload.get("members"), list):
                         raise UpdateFailed("Unexpected API response")
+                    # App avatars are private relative PWA paths. Fetch and embed
+                    # them server-side so HTTPS dashboards never load HTTP images.
+                    # Never expose authentication tokens or app server URLs to the browser.
+                    for child in payload.get("children", []):
+                        asset = child.get("avatar_url")
+                        if not isinstance(asset, str) or not asset.startswith("/pwa/art/"):
+                            continue
+                        # Restrict to a simple known art filename; no arbitrary URLs.
+                        filename = asset.removeprefix("/pwa/art/")
+                        if not filename.endswith(".webp") or not filename[:-5].replace("-", "").replace("_", "").isalnum():
+                            continue
+                        if asset not in self._avatar_cache:
+                            try:
+                                async with session.get(f"{self.url}{asset}") as picture:
+                                    if picture.status == 200 and picture.content_type == "image/webp":
+                                        blob = await picture.read()
+                                        if len(blob) <= 256 * 1024:
+                                            encoded = base64.b64encode(blob).decode("ascii")
+                                            self._avatar_cache[asset] = f"data:image/webp;base64,{encoded}"
+                            except (aiohttp.ClientError, TimeoutError, ValueError):
+                                _LOGGER.warning("Unable to fetch avatar image")
+                        if asset in self._avatar_cache:
+                            child["avatar_image"] = self._avatar_cache[asset]
                     # Supplemental records for history and reward fulfilment.
                     # They do not prevent baseline sensors from updating on failure.
                     for name in ("redemptions", "completions", "week"):
