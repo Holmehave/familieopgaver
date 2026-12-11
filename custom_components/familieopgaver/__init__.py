@@ -161,25 +161,31 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                                 _LOGGER.warning("Unable to fetch avatar image")
                         if asset in self._avatar_cache:
                             child["avatar_image"] = self._avatar_cache[asset]
-                    # Shared action artwork is authored and served by the app.
-                    # Fetch through the trusted server connection, never from
-                    # the kiosk browser (which may run over HTTPS).
-                    action_icon = payload.get("action_icons", {}).get("complete")
-                    if action_icon == "/pwa/thumb-troll.svg":
-                        if action_icon not in self._avatar_cache:
+                    # Shared action artwork is authored and served by the
+                    # trusted app. Restrict resource paths to known assets.
+                    action_icons = payload.get("action_icons", {})
+                    known_icons = {
+                        "complete": "/pwa/thumb-troll.svg",
+                        "redeem": "/pwa/redeem-troll.svg",
+                    }
+                    for action_name, expected_path in known_icons.items():
+                        asset = action_icons.get(action_name) if isinstance(action_icons, dict) else None
+                        if asset != expected_path:
+                            continue
+                        if asset not in self._avatar_cache:
                             try:
-                                async with session.get(f"{self.url}{action_icon}") as picture:
+                                async with session.get(f"{self.url}{asset}") as picture:
                                     if picture.status == 200 and picture.content_type == "image/svg+xml":
                                         blob = await picture.read()
                                         if len(blob) <= 64 * 1024:
                                             encoded = base64.b64encode(blob).decode("ascii")
-                                            self._avatar_cache[action_icon] = (
+                                            self._avatar_cache[asset] = (
                                                 f"data:image/svg+xml;base64,{encoded}"
                                             )
                             except (aiohttp.ClientError, TimeoutError, ValueError):
-                                _LOGGER.warning("Unable to fetch shared complete-action icon")
-                        if action_icon in self._avatar_cache:
-                            payload["complete_icon_image"] = self._avatar_cache[action_icon]
+                                _LOGGER.warning("Unable to fetch shared %s action icon", action_name)
+                        if asset in self._avatar_cache:
+                            payload[f"{action_name}_icon_image"] = self._avatar_cache[asset]
                     # Supplemental records for history and reward fulfilment.
                     # They do not prevent baseline sensors from updating on failure.
                     for name in ("redemptions", "completions", "week"):
