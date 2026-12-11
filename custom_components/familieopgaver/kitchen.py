@@ -49,7 +49,7 @@ async def websocket_data(hass, connection, msg):
 
 @websocket_api.websocket_command({
     vol.Required("type"): "familieopgaver/action",
-    vol.Required("entry_id"): str,
+    vol.Optional("entry_id"): str,
     vol.Required("action"): vol.In(CHILD | PARENT),
     vol.Optional("child_id"): int,
     vol.Optional("task_id"): int,
