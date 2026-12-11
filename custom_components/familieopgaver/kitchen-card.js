@@ -1,10 +1,14 @@
-/* Familieopgaver: separate child and parent cards for Home Assistant.
- * Credentials are never stored. Parent mutations are checked server-side.
+/* Familieopgaver child cards: only children act from Home Assistant.
+ * Parents review pending chores in the original Familieopgaver app.
  */
 const FO_STYLE = `
 :host{display:block;color:var(--primary-text-color)}
 ha-card{display:block;padding:18px;border-radius:16px}
 h2{font-size:1.28rem;margin:0} h3{margin:20px 0 8px;font-size:1.04rem}
+.identity{display:flex;align-items:center;gap:12px;min-width:0}
+.avatar{width:62px;height:62px;flex-shrink:0;object-fit:cover;border-radius:50%;background:var(--secondary-background-color,#e4e6e9)}
+.avatar-fallback{display:grid;place-items:center;font-size:1.5rem;font-weight:700}
+.status-pending{color:var(--warning-color,#a66a00);font-weight:600}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .coins{font-weight:750;font-size:1.25rem;white-space:nowrap}
 .item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--divider-color,#ddd)}
@@ -96,7 +100,21 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       card.append(foText("p","Barnet blev ikke fundet. Angiv child_name eller child_id i kortets YAML.","error"));
       return;
     }
-    top.firstChild.textContent=chosen.name;
+    // The avatar is served as a data URI from Home Assistant, not directly
+    // from the private Docker app on a potentially different protocol.
+    top.firstChild.remove();
+    const identity=foText("div","","identity");
+    if (typeof chosen.avatar_image==="string" && chosen.avatar_image.startsWith("data:image/webp;base64,")) {
+      const avatar=document.createElement("img");
+      avatar.className="avatar";avatar.src=chosen.avatar_image;
+      avatar.alt=`${chosen.name}s avatar`;
+      identity.append(avatar);
+    } else {
+      const fallback=foText("div",chosen.name.slice(0,1).toUpperCase(),"avatar avatar-fallback");
+      fallback.setAttribute("aria-hidden","true");identity.append(fallback);
+    }
+    identity.append(foText("h2",chosen.name));
+    top.prepend(identity);
     top.append(foText("div",`🪙 ${chosen.coins} coins`,"coins"));
     card.append(foText("h3","Dagens opgaver"));
     const tasks=chosen.tasks||[];
@@ -138,55 +156,9 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
   }
 }
 
-class FamilieopgaverParentCard extends FamilieopgaverBaseCard {
-  _render() {
-    const {card}=this._shell("Forældregodkendelser");
-    if(!this._data?.can_approve) {
-      card.append(foText("p","Log ind i Home Assistant med din egen forældrebruger for at godkende opgaver.","note"));
-      return;
-    }
-    if(!this._data)return;
-    const children=this._data.children||[];
-    const names=new Map(children.map(c=>[c.id,c.name]));
-    const all=(this._data.completions?.items||[]);
-    const pending=all.filter(x=>x.status==="pending");
-    card.append(foText("h3",`Opgaver til godkendelse (${pending.length})`));
-    if(!pending.length)card.append(foText("p","Ingen opgaver afventer godkendelse.","note"));
-    for(const task of pending) {
-      const row=foText("div","","item"),left=foText("div");
-      left.append(foText("div",`${names.get(task.child_id)||"Barn"} · ${task.title||"Opgave"}`,"name"));
-      left.append(foText("div",`${task.completed_on||task.day||"I dag"} · 🪙 ${task.earned||0}`,"meta"));
-      const actions=foText("div","","actions");
-      actions.append(foButton("Godkend",()=>this._action("approve",{
-        child_id:task.child_id,task_id:task.task_id,day:task.day
-      },`Godkend ${task.title||"opgaven"} for ${names.get(task.child_id)||"barnet"}?`),this._busy));
-      actions.append(foButton("Afvis",()=>this._action("reject",{
-        child_id:task.child_id,task_id:task.task_id,day:task.day
-      },`Afvis ${task.title||"opgaven"}?`),this._busy));
-      row.append(left,actions);card.append(row);
-    }
-    const rewards=(this._data.redemptions?.items||[]).filter(r=>r.status==="pending");
-    card.append(foText("h3",`Belønninger til udlevering (${rewards.length})`));
-    if(!rewards.length)card.append(foText("p","Ingen belønninger afventer.","note"));
-    for(const reward of rewards) {
-      const row=foText("div","","item"),left=foText("div");
-      left.append(foText("div",`${names.get(reward.child_id)||"Barn"} · ${reward.title||"Belønning"}`,"name"));
-      left.append(foText("div",`🪙 ${reward.paid} · ${reward.day}`,"meta"));
-      const actions=foText("div","","actions");
-      actions.append(foButton("Udleveret",()=>this._action("deliver",
-        {redemption_id:reward.id},`Registrér ${reward.title||"belønningen"} som udleveret?`),this._busy));
-      actions.append(foButton("Refundér",()=>this._action("refund",
-        {redemption_id:reward.id},`Refundér ${reward.paid} coins?`),this._busy));
-      row.append(left,actions);card.append(row);
-    }
-  }
-}
 if(!customElements.get("familieopgaver-child-card"))
   customElements.define("familieopgaver-child-card",FamilieopgaverChildCard);
-if(!customElements.get("familieopgaver-parent-card"))
-  customElements.define("familieopgaver-parent-card",FamilieopgaverParentCard);
 window.customCards=window.customCards||[];
 window.customCards.push(
-  {type:"familieopgaver-child-card",name:"Familieopgaver – barn",description:"Et barn, dagens opgaver og belønninger."},
-  {type:"familieopgaver-parent-card",name:"Familieopgaver – forælder",description:"Godkend opgaver og udlever belønninger."}
+  {type:"familieopgaver-child-card",name:"Familieopgaver – barn",description:"Avatar, dagens opgaver og belønninger. Godkendelser foretages i Familieopgaver."}
 );

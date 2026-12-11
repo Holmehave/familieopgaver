@@ -100,5 +100,31 @@ class ActionTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?", (self.child_id,)).fetchone()[0], 17)
 
 
+    def test_completion_without_approval_awards_coins_immediately(self):
+        with app.connect() as db:
+            db.execute("UPDATE tasks SET approval=0 WHERE id=?", (self.task_id,))
+            db.commit()
+        payload = {"child_id": self.child_id, "task_id": self.task_id,
+                   "child_password": "testpassword123"}
+        self.assertEqual(self.action("complete", payload)[0], 200)
+        with app.connect() as db:
+            row = db.execute(
+                "SELECT status FROM completions WHERE task_id=?", (self.task_id,)
+            ).fetchone()
+            self.assertEqual(row[0], "done")
+            self.assertEqual(
+                db.execute("SELECT coins FROM users WHERE id=?", (self.child_id,)).fetchone()[0],
+                17
+            )
+        # A repeat tap cannot award the coins twice.
+        self.assertEqual(self.action("complete", payload)[0], 200)
+        with app.connect() as db:
+            self.assertEqual(
+                db.execute("SELECT coins FROM users WHERE id=?", (self.child_id,)).fetchone()[0],
+                17
+            )
+
+
+
 if __name__ == "__main__":
     unittest.main()
