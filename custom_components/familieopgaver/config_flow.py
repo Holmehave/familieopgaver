@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 import aiohttp
 import voluptuous as vol
 
-from homeassistant import config_entries, callback
+from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.const import CONF_URL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
