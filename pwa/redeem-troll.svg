@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Troldepung med mønt – indløs belønning</title>
+  <defs>
+    <linearGradient id="pouch" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#87a78e"/>
+      <stop offset="1" stop-color="#547c70"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#fff0a7"/>
+      <stop offset="1" stop-color="#dcae4e"/>
+    </linearGradient>
+  </defs>
+  <path d="M37 50c-6-10-4-20 1-27l9 12c8-5 25-5 33 0l10-12c6 9 7 19 1 27"
+        fill="#96c89d" stroke="#37594b" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M34 57q30-21 60 0l9 37q2 19-17 19H42q-19 0-17-19Z"
+        fill="url(#pouch)" stroke="#37594b" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M33 59q29-13 62 0" fill="none" stroke="#37594b" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="64" cy="82" r="23" fill="url(#gold)" stroke="#9e7937" stroke-width="5"/>
+  <circle cx="64" cy="82" r="16" fill="none" stroke="#c89a42" stroke-width="2"/>
+  <path d="M56 87c4-3 7-4 10-4 5 0 8-3 8-7 0-5-5-8-11-8m1-5v7m0 23v-6"
+        fill="none" stroke="#8c6b36" stroke-width="5" stroke-linecap="round"/>
+  <path d="m99 32 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"
+        fill="#efd988" stroke="#b48b47" stroke-width="2"/>
+  <path d="M37 50c-4-3-7-6-7-11m64 11c4-4 6-7 7-12"
+        fill="none" stroke="#4f976d" stroke-width="4" stroke-linecap="round"/>
+</svg>

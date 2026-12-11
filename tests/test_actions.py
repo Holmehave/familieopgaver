@@ -55,31 +55,88 @@ class ActionTests(unittest.TestCase):
         app.Handler.api_v1_action(req, app.connect(), urlsplit("/api/v1/actions/" + action))
         return req.response
 
-    def test_requires_child_password(self):
-        status, body = self.action(
-            "redeem", {"child_id": self.child_id, "reward_id": self.reward_id, "request_id": "a" * 32}
-        )
-        self.assertEqual(status, 403)
+    def test_shared_troll_thumb_icon_is_published_by_app(self):
+        import xml.etree.ElementTree as ET
+        asset = app.PWA_DIR / "thumb-troll.svg"
+        self.assertTrue(asset.is_file())
+        ET.fromstring(asset.read_text(encoding="utf-8"))
+        self.assertEqual(app.PWA_ASSETS["/pwa/thumb-troll.svg"],
+                         ("thumb-troll.svg", "image/svg+xml"))
+        app.API_KEY = "read-only-test-token"
+        req = FakeHandler("read-only-test-token", {})
+        with app.connect() as db:
+            status, body = app.Handler.api_v1(req, db, urlsplit("/api/v1/overview"))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["action_icons"]["complete"], "/pwa/thumb-troll.svg")
+        redeem_asset = app.PWA_DIR / "redeem-troll.svg"
+        ET.fromstring(redeem_asset.read_text(encoding="utf-8"))
+        self.assertEqual(app.PWA_ASSETS["/pwa/redeem-troll.svg"],
+                         ("redeem-troll.svg", "image/svg+xml"))
+        self.assertEqual(body["action_icons"]["redeem"], "/pwa/redeem-troll.svg")
 
-    def test_redeem_is_idempotent(self):
+    def test_reward_request_requires_parent_approval(self):
         payload = {"child_id": self.child_id, "reward_id": self.reward_id,
-                   "request_id": "b" * 32, "child_password": "testpassword123"}
+                   "request_id": "b" * 32}
         self.assertEqual(self.action("redeem", payload)[0], 200)
+        # Replayed requests do not create a second redemption.
         self.assertEqual(self.action("redeem", payload)[0], 200)
         with app.connect() as db:
-            self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?", (self.child_id,)).fetchone()[0], 6)
+            row = db.execute("SELECT id,status FROM redemptions WHERE request_id=?",
+                             (payload["request_id"],)).fetchone()
+            self.assertEqual(row["status"], "requested")
+            self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?",
+                                        (self.child_id,)).fetchone()[0], 11)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM redemptions").fetchone()[0], 1)
+            with db:
+                app.review_reward_request(db, row["id"], approve=True)
+            self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?",
+                                        (self.child_id,)).fetchone()[0], 6)
+            self.assertEqual(db.execute("SELECT status FROM redemptions WHERE id=?",
+                                        (row["id"],)).fetchone()[0], "pending")
+            with db:
+                app.review_reward_request(db, row["id"], approve=True)
+            self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?",
+                                        (self.child_id,)).fetchone()[0], 6)
 
-    def test_not_enough_coins(self):
+    def test_reward_rejection_does_not_spend_coins(self):
         payload = {"child_id": self.child_id, "reward_id": self.reward_id,
-                   "request_id": "c" * 32, "child_password": "testpassword123"}
+                   "request_id": "c" * 32}
         self.assertEqual(self.action("redeem", payload)[0], 200)
-        payload["request_id"] = "d" * 32
-        self.assertEqual(self.action("redeem", payload)[0], 200)
-        payload["request_id"] = "e" * 32
-        self.assertEqual(self.action("redeem", payload)[0], 400)
         with app.connect() as db:
-            self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?", (self.child_id,)).fetchone()[0], 1)
+            row = db.execute("SELECT id FROM redemptions WHERE request_id=?",
+                             (payload["request_id"],)).fetchone()
+            with db:
+                app.review_reward_request(db, row["id"], approve=False)
+            self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?",
+                                        (self.child_id,)).fetchone()[0], 11)
+            self.assertEqual(db.execute("SELECT status FROM redemptions WHERE id=?",
+                                        (row["id"],)).fetchone()[0], "rejected")
+
+    def test_reward_request_repeated_for_same_reward_is_suppressed(self):
+        for req_id in ("d" * 32, "e" * 32):
+            self.assertEqual(self.action("redeem", {
+                "child_id": self.child_id, "reward_id": self.reward_id,
+                "request_id": req_id
+            })[0], 200)
+        with app.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM redemptions").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?",
+                                        (self.child_id,)).fetchone()[0], 11)
+
+    def test_reward_approval_rechecks_balance(self):
+        self.assertEqual(self.action("redeem", {
+            "child_id": self.child_id, "reward_id": self.reward_id,
+            "request_id": "f" * 32
+        })[0], 200)
+        with app.connect() as db:
+            row = db.execute("SELECT id FROM redemptions").fetchone()
+            db.execute("UPDATE users SET coins=0 WHERE id=?", (self.child_id,))
+            db.commit()
+            with self.assertRaises(ValueError):
+                with db:
+                    app.review_reward_request(db, row["id"], approve=True)
+            self.assertEqual(db.execute("SELECT status FROM redemptions WHERE id=?",
+                                        (row["id"],)).fetchone()[0], "requested")
 
     def test_parent_only(self):
         payload = {"child_id": self.child_id, "delta": 5}
