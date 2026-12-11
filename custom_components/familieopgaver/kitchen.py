@@ -21,7 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 CHILD = {"complete", "redeem"}
 PARENT = {"approve", "reject", "parent-complete", "adjust-coins", "deliver", "refund"}
 FIELDS = {
-    "complete": ("child_id", "task_id", "child_password"),
+    "complete": ("child_id", "task_id"),
     "redeem": ("child_id", "reward_id", "child_password"),
     "approve": ("child_id", "task_id", "day"),
     "reject": ("child_id", "task_id", "day"),

@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "16.1-beta.1"
+APP_VERSION = "16.2-beta.1"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
@@ -795,7 +795,10 @@ class Handler(BaseHTTPRequestHandler):
             child_id = get_id("child_id") if action in {
                 "complete", "redeem", "approve", "reject", "parent-complete", "adjust-coins"
             } else None
-            if action in {"complete", "redeem"} and not parent_key:
+            # A trusted HA kiosk can complete chores in one tap using its
+            # dedicated child-action bearer token. Only redemption still
+            # requires the child's own password.
+            if action == "redeem" and not parent_key:
                 password = data.get("child_password", "")
                 if not isinstance(password, str) or not 8 <= len(password) <= 256:
                     return send({"error": "child_auth_required"}, 403)
@@ -805,6 +808,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not account or not hmac.compare_digest(
                         account["password"], password_hash(password, account["salt"])):
                     return send({"error": "invalid_child_credentials"}, 403)
+            elif action == "complete":
+                if not (child_key or parent_key):
+                    return send({"error": "unauthorized"}, 401)
+                if not db.execute("SELECT 1 FROM users WHERE id=? AND parent=0", (child_id,)).fetchone():
+                    return send({"error": "invalid_child"}, 400)
             elif not parent_key:
                 return send({"error": "parent_permission_required"}, 403)
 

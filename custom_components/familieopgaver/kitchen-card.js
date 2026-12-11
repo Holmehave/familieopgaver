@@ -6,6 +6,10 @@ const FO_STYLE = `
    Home Assistant variables are the safe fallback when Fluvy is not selected. */
 :host{
   display:block;
+  box-sizing:border-box;
+  height:100%;
+  min-width:0;
+  font-size:clamp(16px,1vw,19px);
   color:var(--fluvy-text,var(--primary-text-color));
   font-family:var(--paper-font-body1_-_font-family,inherit);
   --fo-surface:var(--fluvy-card,var(--ha-card-background,var(--card-background-color)));
@@ -16,32 +20,40 @@ const FO_STYLE = `
   --fo-accent-on:var(--fluvy-accent-on-fill,var(--text-primary-color,#fff));
 }
 ha-card{
-  display:block;
-  padding:20px;
+  display:flex;
+  flex-direction:column;
+  box-sizing:border-box;
+  min-height:100%;
+  padding:clamp(14px,1.3vw,24px);
   color:inherit;
   background:var(--fo-surface);
   border:1px solid var(--fo-line);
   border-radius:var(--ha-card-border-radius,20px);
   box-shadow:var(--ha-card-box-shadow,none);
 }
-h2{font-size:1.28rem;font-weight:650;margin:0}
-h3{margin:20px 0 8px;font-size:1.04rem;font-weight:650}
-.identity{display:flex;align-items:center;gap:12px;min-width:0}
-.avatar{width:62px;height:62px;flex-shrink:0;object-fit:cover;border-radius:50%;background:var(--fo-quiet);border:1px solid var(--fo-line)}
-.avatar-fallback{display:grid;place-items:center;font-size:1.5rem;font-weight:700}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.coins{font-weight:750;font-size:1.25rem;white-space:nowrap;color:var(--fo-accent)}
+h2{font-size:clamp(1.55rem,1.7vw,2rem);font-weight:750;margin:0;line-height:1.13}
+h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
+.identity{display:flex;align-items:center;gap:16px;min-width:0}
+.avatar{width:clamp(76px,5.2vw,102px);height:clamp(76px,5.2vw,102px);flex-shrink:0;object-fit:cover;border-radius:50%;background:var(--fo-quiet);border:1px solid var(--fo-line)}
+.avatar-fallback{display:grid;place-items:center;font-size:2rem;font-weight:700}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:100px;flex-wrap:wrap}
+.tasks-section{min-height:0}
+.rewards-section{margin-top:auto;padding-top:8px}
+.rewards-section h3{margin-top:12px}
+.item>div:first-child{min-width:0;overflow-wrap:anywhere}
+@media(min-width:700px) and (max-width:1450px){.top{align-items:flex-start}.coins{font-size:1.1rem}}
+.coins{font-weight:750;font-size:1.35rem;white-space:nowrap;color:var(--fo-accent)}
 .item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--fo-line)}
 .item:last-child{border-bottom:0}
-.name{font-weight:650}
-.meta{font-size:.87rem;color:var(--fluvy-muted,var(--secondary-text-color));margin-top:5px}
+.name{font-weight:650;font-size:1.04rem;line-height:1.35}
+.meta{font-size:.94rem;color:var(--fluvy-muted,var(--secondary-text-color));margin-top:5px}
 button{
   border:1px solid var(--fluvy-accent-fill-border,var(--fo-accent));
   border-radius:var(--ha-card-border-radius,12px);
   background:var(--fo-accent-fill);
   color:var(--fo-accent-on);
-  min-height:48px;
-  min-width:100px;
+  min-height:52px;
+  min-width:112px;
   padding:10px 15px;
   font:inherit;
   font-weight:600;
@@ -54,12 +66,14 @@ button:focus-visible,summary:focus-visible{
 }
 button:disabled{opacity:.42;cursor:default}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.note{font-size:.9rem;color:var(--fluvy-muted,var(--secondary-text-color))}
+.note{font-size:1rem;color:var(--fluvy-muted,var(--secondary-text-color))}
 .error{color:var(--fluvy-danger,var(--error-color,#b00020))}
 details{max-width:100%}
 summary{cursor:pointer;color:var(--fo-accent)}
-.pill{font-size:.8rem;color:var(--fluvy-warning,var(--warning-color,var(--secondary-text-color)))}
+.pill{font-size:.92rem;color:var(--fluvy-warning,var(--warning-color,var(--secondary-text-color)))}
 @media (max-width:430px){
+  .avatar{width:72px;height:72px}
+  h2{font-size:1.5rem}
   ha-card{padding:16px}
   .item{flex-wrap:wrap}
   .item>button{margin-left:auto}
@@ -97,7 +111,7 @@ class FamilieopgaverBaseCard extends HTMLElement {
   }
   async _action(action,payload,question,{needsPassword=false}={}) {
     if(this._busy)return;
-    // Task completion is a single tap followed by child authentication.
+    // Task completion is one tap, with no confirmation or password.
     // Reward purchases still require a confirmation to prevent accidental spending.
     if(action==="redeem" && !window.confirm(question))return;
     if(needsPassword) {
@@ -163,9 +177,11 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     identity.append(foText("h2",chosen.name));
     top.prepend(identity);
     top.append(foText("div",`🪙 ${chosen.coins} coins`,"coins"));
-    card.append(foText("h3","Dagens opgaver"));
+    const tasksArea=foText("section","","tasks-section");
+    card.append(tasksArea);
+    tasksArea.append(foText("h3","Dagens opgaver"));
     const tasks=chosen.tasks||[];
-    if(!tasks.length)card.append(foText("p","Ingen opgaver i dag.","note"));
+    if(!tasks.length)tasksArea.append(foText("p","Ingen opgaver i dag.","note"));
     for(const task of tasks) {
       const row=foText("div","","item"),left=foText("div");
       left.append(foText("div",task.title,"name"));
@@ -179,16 +195,18 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       if(task.status==="open" && task.visible_now) {
         row.append(foButton("Markér udført",()=>this._action("complete",
           {child_id:chosen.id,task_id:task.id},
-          `Har ${chosen.name} udført: ${task.title}?`,{needsPassword:true}),this._busy));
+          `Har ${chosen.name} udført: ${task.title}?`),this._busy));
       } else {
         row.append(foText("span",FO_LABELS[task.status]||task.status,"pill"));
       }
-      card.append(row);
+      tasksArea.append(row);
     }
-    card.append(foText("h3","Indløs belønninger"));
+    const rewardsArea=foText("section","","rewards-section");
+    card.append(rewardsArea);
+    rewardsArea.append(foText("h3","Indløs belønninger"));
     const rewards=(this._data.rewards||[]).filter(r=>r.active &&
       (r.eligible_child_ids||[]).includes(chosen.id));
-    if(!rewards.length)card.append(foText("p","Ingen belønninger tilgængelige.","note"));
+    if(!rewards.length)rewardsArea.append(foText("p","Ingen belønninger tilgængelige.","note"));
     for(const reward of rewards) {
       const row=foText("div","","item"),left=foText("div");
       left.append(foText("div",reward.title,"name"));
@@ -198,14 +216,89 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
         {child_id:chosen.id,reward_id:reward.id},
         `Indløs ${reward.title} for ${reward.cost} coins fra ${chosen.name}s saldo?`,
         {needsPassword:true}),this._busy || chosen.coins<reward.cost));
-      card.append(row);
+      rewardsArea.append(row);
     }
   }
 }
 
 if(!customElements.get("familieopgaver-child-card"))
   customElements.define("familieopgaver-child-card",FamilieopgaverChildCard);
+
+/* One full-width responsive card owns the four child panels and reuses a
+   single backend fetch. The inner cards keep their independent action UI. */
+class FamilieopgaverFamilyCard extends HTMLElement {
+  setConfig(config) {
+    this.config=config || {};
+    this._data=null;this._loading=false;this._lastFetch=0;
+    this._children=[];
+    this._build();
+  }
+  _build() {
+    if(!this.shadowRoot)this.attachShadow({mode:"open"});
+    this.shadowRoot.replaceChildren();
+    const st=document.createElement("style");
+    st.textContent=`
+      :host{display:block;width:100%;min-width:0;box-sizing:border-box}
+      .family-grid{
+        box-sizing:border-box;
+        display:grid;
+        grid-template-columns:repeat(4,minmax(0,1fr));
+        align-items:stretch;
+        gap:clamp(10px,1.1vw,22px);
+        width:100%;
+        min-height:calc(100dvh - 34px);
+        padding:clamp(6px,0.7vw,12px);
+      }
+      .family-grid>familieopgaver-child-card{min-width:0;height:100%}
+      @media(max-width:1450px){
+        .family-grid{grid-template-columns:repeat(2,minmax(0,1fr));min-height:0}
+      }
+      @media(max-width:680px){
+        .family-grid{grid-template-columns:minmax(0,1fr);padding:4px;gap:12px}
+      }
+    `;
+    this.shadowRoot.append(st);
+    const grid=document.createElement("div");grid.className="family-grid";this.shadowRoot.append(grid);
+    const names=this.config.children || ["Gloria","Gabriel","Gavin","Garion"];
+    for(const name of names) {
+      const card=document.createElement("familieopgaver-child-card");
+      card.setConfig({child_name:name,...(this.config.entry_id?{entry_id:this.config.entry_id}:{})});
+      grid.append(card);this._children.push(card);
+    }
+  }
+  set hass(value) {
+    this._hass=value;
+    if(!this._loading && (!this._data || Date.now()-this._lastFetch>10000))this._refresh();
+  }
+  async _refresh() {
+    if(!this._hass || this._loading)return;
+    this._loading=true;
+    try {
+      const data=await this._hass.connection.sendMessagePromise({
+        type:"familieopgaver/data",...(this.config.entry_id?{entry_id:this.config.entry_id}:{})
+      });
+      this._data=data;this._lastFetch=Date.now();
+      for(const child of this._children) {
+        child._hass=this._hass;
+        child._data=data;
+        child._lastFetch=this._lastFetch;
+        child._error="";
+        child._render();
+      }
+    } catch(e) {
+      for(const child of this._children){
+        child._error="Kunne ikke hente data fra Familieopgaver.";
+        child._render();
+      }
+    } finally {this._loading=false;}
+  }
+  getCardSize(){return 6;}
+}
+if(!customElements.get("familieopgaver-family-card"))
+  customElements.define("familieopgaver-family-card",FamilieopgaverFamilyCard);
+
 window.customCards=window.customCards||[];
 window.customCards.push(
+  {type:"familieopgaver-family-card",name:"Familieopgaver – fuld skærm",description:"Responsivt dashboard for alle børn med Fluvy-design."},
   {type:"familieopgaver-child-card",name:"Familieopgaver – barn",description:"Avatar, dagens opgaver og belønninger. Godkendelser foretages i Familieopgaver."}
 );

@@ -86,6 +86,25 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(self.action("adjust-coins", payload)[0], 403)
         self.assertEqual(self.action("adjust-coins", payload, "test-parent-key")[0], 200)
 
+    def test_completion_without_password_follows_approval_setting(self):
+        # The kitchen screen is authorized with the child-action API token.
+        # It never asks for an extra confirmation or child password.
+        payload = {"child_id": self.child_id, "task_id": self.task_id}
+        self.assertEqual(self.action("complete", payload)[0], 200)
+        with app.connect() as db:
+            self.assertEqual(db.execute(
+                "SELECT status FROM completions WHERE task_id=?", (self.task_id,)
+            ).fetchone()[0], "pending")
+            self.assertEqual(db.execute(
+                "SELECT coins FROM users WHERE id=?", (self.child_id,)
+            ).fetchone()[0], 11)
+        # Repeated taps do not grant any additional coins.
+        self.assertEqual(self.action("complete", payload)[0], 200)
+        with app.connect() as db:
+            self.assertEqual(db.execute(
+                "SELECT COUNT(*) FROM completions WHERE task_id=?", (self.task_id,)
+            ).fetchone()[0], 1)
+
     def test_completion_and_parent_approval(self):
         payload = {"child_id": self.child_id, "task_id": self.task_id,
                    "child_password": "testpassword123"}
