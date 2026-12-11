@@ -97,7 +97,7 @@ class FamilieopgaverBaseCard extends HTMLElement {
   }
   async _action(action,payload,question,{needsPassword=false}={}) {
     if(this._busy)return;
-    // Task completion is a single tap followed by child authentication.
+    // Task completion is one tap, with no confirmation or password.
     // Reward purchases still require a confirmation to prevent accidental spending.
     if(action==="redeem" && !window.confirm(question))return;
     if(needsPassword) {
@@ -179,7 +179,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       if(task.status==="open" && task.visible_now) {
         row.append(foButton("Markér udført",()=>this._action("complete",
           {child_id:chosen.id,task_id:task.id},
-          `Har ${chosen.name} udført: ${task.title}?`,{needsPassword:true}),this._busy));
+          `Har ${chosen.name} udført: ${task.title}?`),this._busy));
       } else {
         row.append(foText("span",FO_LABELS[task.status]||task.status,"pill"));
       }
