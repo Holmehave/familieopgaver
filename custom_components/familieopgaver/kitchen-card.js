@@ -222,7 +222,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
           thumb.alt="";
           thumb.setAttribute("aria-hidden","true");
           done.replaceChildren(thumb);
-          done.classList.add("complete-icon-button");
+          done.classList.add("action-icon-button");
           done.setAttribute("aria-label","Udført");
           done.title="Udført";
         }
