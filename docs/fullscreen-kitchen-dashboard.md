@@ -28,7 +28,7 @@ views:
 
 Kortet bruger hele den tilgængelige panelbredde. Det har fire ens kolonner på store skærme, to på mellemstore og én på telefoner; børnene får automatisk lige høje kort i hver række. Belønninger placeres nederst, så opgaver og belønninger står pænt over for hinanden.
 
-Farver, kanter, baggrund og knapper følger Fluvy-temaet; hver avatar hentes fra Familieopgaver API.
+Farver, kanter, baggrund og knapper følger Fluvy-temaet; hver avatar hentes fra Familieopgaver API. Teksten er gjort større for læsning på afstand, og særligt avatar og barnets navn er forstørret. På den store 27-tommers touchskærm bruges fire kolonner, på mindre skærme to eller én.
 
 ## Tryk på opgaver
 
