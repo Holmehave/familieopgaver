@@ -227,7 +227,10 @@ details.active-reward { border-top: 0; }
   100%{opacity:0;visibility:hidden}
 }
 @media (prefers-reduced-motion:reduce) {
-  .celebration,.celebration img,.celebration-stars{animation:none}
-  .celebration{background:transparent;position:static;padding:18px}
-  .celebration strong{color:inherit;text-shadow:none}
+  .celebration img,.celebration-stars{animation:none}
+  .celebration{animation:troll-celebration-hide 2.8s steps(1,end) forwards}
+  .celebration strong{color:#fff}
 }
+
+.reward-pending{display:inline-flex;align-items:center;font-size:.88rem;font-weight:650;color:var(--ink);padding:7px 10px;border-radius:9px;background:#e8eddc}
+@keyframes troll-celebration-hide{0%,99%{visibility:visible}100%{visibility:hidden}}
