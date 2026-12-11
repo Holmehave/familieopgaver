@@ -55,24 +55,24 @@ class ActionTests(unittest.TestCase):
         app.Handler.api_v1_action(req, app.connect(), urlsplit("/api/v1/actions/" + action))
         return req.response
 
-    def test_shared_troll_thumb_icon_is_published_by_app(self):
-        import xml.etree.ElementTree as ET
-        asset = app.PWA_DIR / "thumb-troll.svg"
-        self.assertTrue(asset.is_file())
-        ET.fromstring(asset.read_text(encoding="utf-8"))
-        self.assertEqual(app.PWA_ASSETS["/pwa/thumb-troll.svg"],
-                         ("thumb-troll.svg", "image/svg+xml"))
+    def test_avatar_style_troll_icons_are_published_by_app(self):
+        for action, filename in (
+            ("complete", "thumb-troll.png"),
+            ("redeem", "redeem-troll.png"),
+        ):
+            image = (app.PWA_DIR / filename).read_bytes()
+            self.assertTrue(image.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+            self.assertEqual(app.PWA_ASSETS[f"/pwa/{filename}"],
+                             (filename, "image/png"))
         app.API_KEY = "read-only-test-token"
         req = FakeHandler("read-only-test-token", {})
         with app.connect() as db:
             status, body = app.Handler.api_v1(req, db, urlsplit("/api/v1/overview"))
         self.assertEqual(status, 200)
-        self.assertEqual(body["action_icons"]["complete"], "/pwa/thumb-troll.svg")
-        redeem_asset = app.PWA_DIR / "redeem-troll.svg"
-        ET.fromstring(redeem_asset.read_text(encoding="utf-8"))
-        self.assertEqual(app.PWA_ASSETS["/pwa/redeem-troll.svg"],
-                         ("redeem-troll.svg", "image/svg+xml"))
-        self.assertEqual(body["action_icons"]["redeem"], "/pwa/redeem-troll.svg")
+        self.assertEqual(body["action_icons"], {
+            "complete": "/pwa/thumb-troll.png",
+            "redeem": "/pwa/redeem-troll.png",
+        })
 
     def test_reward_request_requires_parent_approval(self):
         payload = {"child_id": self.child_id, "reward_id": self.reward_id,
