@@ -61,7 +61,7 @@ class ActionTests(unittest.TestCase):
             ("redeem", "redeem-troll.png"),
         ):
             image = (app.PWA_DIR / filename).read_bytes()
-            self.assertTrue(image.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+            self.assertTrue(image.startswith(b"\x89PNG\r\n\x1a\n"))
             self.assertEqual(app.PWA_ASSETS[f"/pwa/{filename}"],
                              (filename, "image/png"))
         app.API_KEY = "read-only-test-token"
