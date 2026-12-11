@@ -221,3 +221,28 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Familieopgaver: private runtime data and backups
+.env
+.env.*
+!.env.example
+**/data/
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.sqlite-journal
+*.bak
+*.backup
+*.sql
+*.sql.gz
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.yaml

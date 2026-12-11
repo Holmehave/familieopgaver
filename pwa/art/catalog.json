@@ -1,0 +1,53 @@
+{
+  "avatar": {
+    "avatar-01": "Mos",
+    "avatar-02": "Kobberkrøller",
+    "avatar-03": "Blåt hår",
+    "avatar-04": "Hårknold",
+    "avatar-05": "Lyse krøller",
+    "avatar-06": "Briller",
+    "avatar-07": "Fletninger",
+    "avatar-08": "Brune krøller",
+    "avatar-09": "Sideskilning",
+    "avatar-10": "Gråt skæg",
+    "avatar-11": "Lilla hår",
+    "avatar-12": "Bladhat"
+  },
+  "task": {
+    "task-01": "Rede seng",
+    "task-02": "Opvaskemaskine",
+    "task-03": "Vasketøj",
+    "task-04": "Støvsuge",
+    "task-05": "Skrald",
+    "task-06": "Dække bord",
+    "task-07": "Fodre kæledyr",
+    "task-08": "Rydde op",
+    "task-09": "Gå med hunden",
+    "task-10": "Vande planter",
+    "task-11": "Rengøring",
+    "task-12": "Madlavning",
+    "task-13": "Fodbold",
+    "task-14": "Svømning",
+    "task-15": "Skoletid",
+    "task-16": "Lektier",
+    "task-17": "Tørre bord af"
+  },
+  "reward": {
+    "reward-01": "Penge",
+    "reward-02": "Mobildata",
+    "reward-03": "Internettid",
+    "reward-04": "Benzin",
+    "reward-05": "Skærmtid",
+    "reward-06": "Spilletid",
+    "reward-07": "Sengetid",
+    "reward-08": "Filmaften",
+    "reward-09": "Is",
+    "reward-10": "Pizza",
+    "reward-11": "Slik",
+    "reward-12": "Gavekort",
+    "reward-13": "Forlystelsespark",
+    "reward-14": "Vælg aftensmad",
+    "reward-15": "Familietur",
+    "reward-16": "Gave"
+  }
+}
