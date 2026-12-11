@@ -2,7 +2,7 @@ name: Home Assistant integration checks
 
 on:
   push:
-    branches: [ha-actions-kitchen-v1]
+    branches: [ha-actions-kitchen-v1, separate-child-parent-dashboards]
   pull_request:
 
 jobs:
