@@ -69,6 +69,18 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                     payload = await response.json(content_type=None)
                     if not isinstance(payload, dict) or not isinstance(payload.get("members"), list):
                         raise UpdateFailed("Unexpected API response")
+                    # Supplemental records for history and reward fulfilment.
+                    # They do not prevent baseline sensors from updating on failure.
+                    for name in ("redemptions", "completions", "week"):
+                        try:
+                            async with session.get(
+                                f"{self.url}/api/v1/{name}",
+                                headers={"Authorization": f"Bearer {self.token}"},
+                            ) as detail_response:
+                                if detail_response.status == 200:
+                                    payload[name] = await detail_response.json(content_type=None)
+                        except (aiohttp.ClientError, TimeoutError, ValueError):
+                            _LOGGER.warning("Unable to load additional Familieopgaver %s data", name)
                     return payload
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise UpdateFailed(f"Cannot load Familieopgaver: {err}") from err
