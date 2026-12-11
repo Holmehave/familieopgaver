@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from pathlib import Path
 import asyncio
 import logging
 
@@ -11,6 +12,8 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.components.http import StaticPathConfig
+from .kitchen import register_websocket_commands
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -19,6 +22,24 @@ from .const import CONF_API_TOKEN, DEFAULT_SCAN_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR]
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Expose the kitchen card and register authenticated websocket commands."""
+    register_websocket_commands(hass)
+    await hass.http.async_register_static_paths([
+        StaticPathConfig(
+            "/familieopgaver/kitchen-card.js",
+            str(Path(__file__).with_name("kitchen-card.js")),
+            False,
+        )
+    ])
+    return True
+
+
+async def async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload on API action key changes."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
@@ -58,6 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = FamilieopgaverCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    entry.async_on_unload(entry.add_update_listener(async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
