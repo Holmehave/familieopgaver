@@ -27,15 +27,10 @@ async def async_setup_entry(
 ) -> None:
     """Create family member sensors."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    known: set[tuple[int, str]] = set()
+    known: set[tuple[int, str, int]] = set()
 
     def add_new_entities() -> None:
         entities = []
-        children = {
-            int(row["id"]): row
-            for row in coordinator.data.get("children", [])
-            if "id" in row
-        }
         for member in coordinator.data.get("members", []):
             if member.get("parent"):
                 continue
@@ -44,10 +39,32 @@ async def async_setup_entry(
             except (TypeError, ValueError, KeyError):
                 continue
             for key, label, _ in SENSORS:
-                identity = (member_id, key)
+                identity = (member_id, key, 0)
                 if identity not in known:
                     known.add(identity)
                     entities.append(FamilieopgaverMemberSensor(coordinator, entry, member_id, key, label))
+            child = next((row for row in coordinator.data.get("children", [])
+                          if row.get("id") == member_id), {})
+            for task in child.get("tasks", []):
+                try:
+                    task_id = int(task["id"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                identity = (member_id, "task", task_id)
+                if identity not in known:
+                    known.add(identity)
+                    entities.append(FamilieopgaverTaskSensor(coordinator, entry, member_id, task_id))
+            for reward in coordinator.data.get("rewards", []):
+                try:
+                    reward_id = int(reward["id"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if member_id not in reward.get("eligible_child_ids", []):
+                    continue
+                identity = (member_id, "reward", reward_id)
+                if identity not in known:
+                    known.add(identity)
+                    entities.append(FamilieopgaverRewardSensor(coordinator, entry, member_id, reward_id))
         if entities:
             async_add_entities(entities)
 
@@ -121,4 +138,97 @@ class FamilieopgaverMemberSensor(CoordinatorEntity, SensorEntity):
                 }
                 for t in tasks[:100]
             ],
+        }
+
+
+class FamilieopgaverTaskSensor(FamilieopgaverMemberSensor):
+    """Individual daily task with an entity identity that survives renaming."""
+
+    _attr_icon = "mdi:clipboard-text-outline"
+
+    def __init__(self, coordinator, entry, member_id: int, task_id: int):
+        super().__init__(coordinator, entry, member_id, "task", "Opgave")
+        self._task_id = task_id
+        self._attr_unique_id = f"{entry.entry_id}_member_{member_id}_task_{task_id}"
+
+    def _task(self):
+        child = self._child() or {}
+        return next((task for task in child.get("tasks", [])
+                     if task.get("id") == self._task_id), None)
+
+    @property
+    def name(self):
+        task = self._task()
+        return str(task.get("title", f"Opgave {self._task_id}")) if task else f"Opgave {self._task_id}"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._task() is not None
+
+    @property
+    def native_value(self):
+        task = self._task()
+        return task.get("status") if task else None
+
+    @property
+    def extra_state_attributes(self):
+        task = self._task()
+        if task is None:
+            return None
+        return {
+            "task_id": self._task_id,
+            "child_id": self._member_id,
+            "coins": task.get("coins"),
+            "comment": task.get("comment"),
+            "period": task.get("period"),
+            "approval_required": bool(task.get("approval")),
+            "icon_url": task.get("icon_url"),
+            "date": self.coordinator.data.get("date"),
+        }
+
+
+class FamilieopgaverRewardSensor(FamilieopgaverMemberSensor):
+    """An individual reward for an eligible family member."""
+
+    _attr_icon = "mdi:gift-outline"
+
+    def __init__(self, coordinator, entry, member_id: int, reward_id: int):
+        super().__init__(coordinator, entry, member_id, "reward", "Belønning")
+        self._reward_id = reward_id
+        self._attr_unique_id = f"{entry.entry_id}_member_{member_id}_reward_{reward_id}"
+
+    def _reward(self):
+        return next((reward for reward in self.coordinator.data.get("rewards", [])
+                     if reward.get("id") == self._reward_id), None)
+
+    @property
+    def name(self):
+        reward = self._reward()
+        return str(reward.get("title", f"Belønning {self._reward_id}")) if reward else f"Belønning {self._reward_id}"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._reward() is not None
+
+    @property
+    def native_value(self):
+        reward = self._reward()
+        member = self._member()
+        if not reward or not member or not reward.get("active"):
+            return "inactive"
+        if self._member_id not in reward.get("eligible_child_ids", []):
+            return "not_eligible"
+        return "available" if member.get("coins", 0) >= reward.get("cost", 0) else "insufficient_coins"
+
+    @property
+    def extra_state_attributes(self):
+        reward = self._reward()
+        if not reward:
+            return None
+        return {
+            "reward_id": self._reward_id,
+            "child_id": self._member_id,
+            "cost": reward.get("cost"),
+            "icon_url": reward.get("icon_url"),
+            "active": bool(reward.get("active")),
         }
