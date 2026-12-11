@@ -380,6 +380,7 @@ EDIT_ACTION_SECTIONS = {
 }
 ACTION_TABS = {
     "parent-redeem": "beloenninger", "deliver": "beloenninger", "refund": "beloenninger",
+    "approve-redeem": "beloenninger", "reject-redeem": "beloenninger",
 }
 
 
