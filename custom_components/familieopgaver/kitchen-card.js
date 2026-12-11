@@ -97,7 +97,9 @@ class FamilieopgaverBaseCard extends HTMLElement {
   }
   async _action(action,payload,question,{needsPassword=false}={}) {
     if(this._busy)return;
-    if(!window.confirm(question))return;
+    // Task completion is a single tap followed by child authentication.
+    // Reward purchases still require a confirmation to prevent accidental spending.
+    if(action==="redeem" && !window.confirm(question))return;
     if(needsPassword) {
       const password=window.prompt("Barnets adgangskode til Familieopgaver:");
       if(password===null)return;
