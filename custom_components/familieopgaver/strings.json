@@ -19,5 +19,17 @@
     "abort": {
       "already_configured": "Denne server er allerede konfigureret"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Skriveadgang",
+        "description": "Brug særskilte API-nøgler. Forældrenøglen må aldrig deles med børn.",
+        "data": {
+          "child_action_token": "API-nøgle til børnehandlinger",
+          "parent_action_token": "API-nøgle til forældrehandlinger"
+        }
+      }
+    }
   }
 }
