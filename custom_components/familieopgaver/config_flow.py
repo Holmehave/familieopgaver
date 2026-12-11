@@ -69,7 +69,7 @@ class FamilieopgaverConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     )
         schema = vol.Schema(
             {
-                vol.Required(CONF_URL, default="http://10.0.100.160:8097"): str,
+                vol.Required(CONF_URL, default="http://localhost:8097"): str,
                 vol.Required(CONF_API_TOKEN): str,
             }
         )
