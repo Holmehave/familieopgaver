@@ -829,7 +829,7 @@ class Handler(BaseHTTPRequestHandler):
                     redeem_reward(db, reward_id, child_id, request_id)
                 elif action in {"approve", "reject"}:
                     day = data.get("day")
-                    if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
+                    if not isinstance(day, str) or (day and date.fromisoformat(day).isoformat() != day):
                         raise ValueError("invalid_day")
                     review_completion(db, get_id("task_id"), child_id, day, action)
                 elif action == "adjust-coins":
