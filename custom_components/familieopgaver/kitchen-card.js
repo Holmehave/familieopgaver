@@ -208,7 +208,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
         // Asset comes from the actual Familieopgaver application over its
         // API. Preserve the text button when an older backend has no icon.
         const image=this._data.complete_icon_image;
-        if(typeof image==="string" && image.startsWith("data:image/svg+xml;base64,")) {
+        if(typeof image==="string" && image.startsWith("data:image/png;base64,")) {
           const thumb=document.createElement("img");
           thumb.src=image;
           thumb.alt="";
@@ -242,7 +242,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
           item.child_id===chosen.id && item.reward_id===reward.id &&
           item.status==="requested"));
       const redeemImage=this._data.redeem_icon_image;
-      if(typeof redeemImage==="string" && redeemImage.startsWith("data:image/svg+xml;base64,")) {
+      if(typeof redeemImage==="string" && redeemImage.startsWith("data:image/png;base64,")) {
         const trollCoin=document.createElement("img");
         trollCoin.src=redeemImage;
         trollCoin.alt="";

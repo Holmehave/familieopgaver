@@ -2,7 +2,7 @@ name: API tests
 
 on:
   push:
-    branches: [api-v16-1-actions, separate-child-parent-dashboards, child-avatars-app-only-approval, one-tap-complete-no-password, troll-thumb-shared-icon]
+    branches: [api-v16-1-actions, separate-child-parent-dashboards, child-avatars-app-only-approval, one-tap-complete-no-password, troll-thumb-shared-icon, avatar-style-action-art]
   pull_request:
 
 jobs:
