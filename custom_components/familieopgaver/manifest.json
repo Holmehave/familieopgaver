@@ -1,14 +1,15 @@
 {
   "domain": "familieopgaver",
   "name": "Familieopgaver",
-  "version": "1.4.1-beta.1",
+  "version": "1.4.2-beta.1",
   "documentation": "https://github.com/Holmehave/familieopgaver",
   "issue_tracker": "https://github.com/Holmehave/familieopgaver/issues",
   "codeowners": [],
   "config_flow": true,
   "dependencies": [
     "http",
-    "websocket_api"
+    "websocket_api",
+    "lovelace"
   ],
   "iot_class": "local_polling",
   "integration_type": "service",
