@@ -60,7 +60,7 @@ button{
   cursor:pointer;
   transition:opacity .15s ease;
 }
-.complete-icon-button{
+.action-icon-button{
   min-width:76px;
   min-height:76px;
   width:76px;
@@ -70,7 +70,7 @@ button{
   place-items:center;
   flex-shrink:0;
 }
-.complete-icon-button img{
+.action-icon-button img{
   display:block;
   width:56px;
   height:56px;
@@ -243,10 +243,22 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       left.append(foText("div",reward.title,"name"));
       left.append(foText("div",`🪙 ${reward.cost} coins`,"meta"));
       row.append(left);
-      row.append(foButton("Indløs",()=>this._action("redeem",
+      const redeem=foButton("Indløs",()=>this._action("redeem",
         {child_id:chosen.id,reward_id:reward.id},
         `Indløs ${reward.title} for ${reward.cost} coins fra ${chosen.name}s saldo?`,
-        {needsPassword:true}),this._busy || chosen.coins<reward.cost));
+        {needsPassword:true}),this._busy || chosen.coins<reward.cost);
+      const redeemImage=this._data.redeem_icon_image;
+      if(typeof redeemImage==="string" && redeemImage.startsWith("data:image/svg+xml;base64,")) {
+        const trollCoin=document.createElement("img");
+        trollCoin.src=redeemImage;
+        trollCoin.alt="";
+        trollCoin.setAttribute("aria-hidden","true");
+        redeem.replaceChildren(trollCoin);
+        redeem.classList.add("action-icon-button");
+        redeem.setAttribute("aria-label",`Indløs ${reward.title}`);
+        redeem.title=`Indløs ${reward.title}`;
+      }
+      row.append(redeem);
       rewardsArea.append(row);
     }
   }
