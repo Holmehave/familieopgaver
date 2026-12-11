@@ -193,7 +193,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       }
       row.append(left);
       if(task.status==="open" && task.visible_now) {
-        row.append(foButton("Markér udført",()=>this._action("complete",
+        row.append(foButton("Udført",()=>this._action("complete",
           {child_id:chosen.id,task_id:task.id},
           `Har ${chosen.name} udført: ${task.title}?`),this._busy));
       } else {
