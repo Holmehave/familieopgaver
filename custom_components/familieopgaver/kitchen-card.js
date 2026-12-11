@@ -202,7 +202,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     }
     identity.append(foText("h2",chosen.name));
     top.prepend(identity);
-    top.append(foText("div",`🪙 ${chosen.coins} coins`,"coins"));
+    top.append(foText("div",`🪙 ${chosen.coins}`,"coins"));
     const tasksArea=foText("section","","tasks-section");
     card.append(tasksArea);
     tasksArea.append(foText("h3","Dagens opgaver"));
@@ -249,7 +249,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     for(const reward of rewards) {
       const row=foText("div","","item"),left=foText("div");
       left.append(foEntryTitle(reward.title,reward.icon_image));
-      left.append(foText("div",`🪙 ${reward.cost} coins`,"meta"));
+      left.append(foText("div",`🪙 ${reward.cost}`,"meta"));
       row.append(left);
       const redeem=foButton("Indløs",()=>this._action("redeem",
         {child_id:chosen.id,reward_id:reward.id}),
