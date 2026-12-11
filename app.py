@@ -616,8 +616,14 @@ def child_view(db, user, csrf):
         title = e(reward["title"])
         label = f'<span class="visually-hidden">Indløs {title}. </span>{coin_amount(reward["cost"], "Pris i coins")}'
         key = hidden("id", reward["id"]) + hidden("request_id", secrets.token_hex(16))
-        button = action(csrf, "redeem", label, key, button_class="reward-price",
-                        disabled=user["coins"] < reward["cost"])
+        pending = db.execute("""SELECT 1 FROM redemptions
+            WHERE child_id=? AND reward_id=? AND status='requested'""",
+            (user["id"], reward["id"])).fetchone()
+        button = (
+            '<span class="reward-pending">Afventer forælder</span>'
+            if pending else action(csrf, "redeem", label, key, button_class="reward-price",
+                                   disabled=user["coins"] < reward["cost"])
+        )
         rewards.append(f'<li class="child-reward"><strong class="with-art">{artwork(reward["icon"])}{title}</strong>{button}</li>')
     return ('<div class="grid child-grid">' + card("Mine opgaver", task_rows(db, user, csrf), green_heading=True)
             + card("Belønninger", '<ul>' + "".join(rewards) + '</ul>' if rewards else '<p>Der er ingen belønninger endnu.</p>', green_heading=True)
@@ -1033,7 +1039,11 @@ def mutate(db, route, user, get, form):
         review_completion(db, item, number(get("child"), 1, 999999999999), get("day"), route)
     elif route in {"redeem", "parent-redeem"}:
         child_id = number(get("child"), 1, 999999999999) if parent else user["id"]
-        redeem_reward(db, item, child_id, get("request_id"))
+        if parent:
+            redeem_reward(db, item, child_id, get("request_id"))
+        else:
+            # Child requests need the same parent approval as HA kiosk requests.
+            request_reward(db, item, child_id, get("request_id"))
     elif route in {"approve-redeem", "reject-redeem"}:
         review_reward_request(db, item, approve=route == "approve-redeem")
     else:
