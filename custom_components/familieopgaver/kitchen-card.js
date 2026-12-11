@@ -28,7 +28,7 @@ ha-card{
   color:inherit;
   background:var(--fo-surface);
   border:1px solid var(--fo-line);
-  border-radius:var(--ha-card-border-radius,20px);
+  border-radius:var(--fluvy-radius-card,var(--ha-card-border-radius,20px));
   box-shadow:var(--ha-card-box-shadow,none);
 }
 h2{font-size:clamp(1.55rem,1.7vw,2rem);font-weight:750;margin:0;line-height:1.13}
@@ -49,7 +49,7 @@ h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
 .meta{font-size:.94rem;color:var(--fluvy-muted,var(--secondary-text-color));margin-top:5px}
 button{
   border:1px solid var(--fluvy-accent-fill-border,var(--fo-accent));
-  border-radius:var(--ha-card-border-radius,12px);
+  border-radius:var(--fluvy-radius-control,var(--ha-button-border-radius,12px));
   background:var(--fo-accent-fill);
   color:var(--fo-accent-on);
   min-height:52px;

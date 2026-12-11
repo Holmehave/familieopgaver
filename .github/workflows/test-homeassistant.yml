@@ -2,7 +2,7 @@ name: Home Assistant integration checks
 
 on:
   push:
-    branches: [ha-actions-kitchen-v1, separate-child-parent-dashboards, child-avatars-app-only-approval, fluvy-adaptive-kitchen-theme, one-tap-complete-no-password]
+    branches: [ha-actions-kitchen-v1, separate-child-parent-dashboards, child-avatars-app-only-approval, fluvy-adaptive-kitchen-theme, one-tap-complete-no-password, fix-fluvy-button-shape]
   pull_request:
 
 jobs:
