@@ -68,7 +68,7 @@ class ResourceTests(unittest.TestCase):
         resources = FakeResources(items)
         hass = SimpleNamespace(data={"lovelace": SimpleNamespace(
             resource_mode=mode, resources=resources)})
-        asyncio.run(self.register(hass))
+        asyncio.run(type(self).register(hass))
         return resources
 
     def test_create_once_without_touching_other_resources(self):
