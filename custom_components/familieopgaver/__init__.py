@@ -1,0 +1,70 @@
+"""Home Assistant integration for the Familieopgaver REST API."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import asyncio
+import logging
+
+import aiohttp
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_URL, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import CONF_API_TOKEN, DEFAULT_SCAN_INTERVAL, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+PLATFORMS = [Platform.SENSOR]
+
+
+class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
+    """Fetch one overview for all family member sensors."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=DOMAIN,
+            update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
+        )
+        self.url = entry.data[CONF_URL].rstrip("/")
+        self.token = entry.data[CONF_API_TOKEN]
+
+    async def _async_update_data(self) -> dict:
+        session = async_get_clientsession(self.hass)
+        try:
+            async with asyncio.timeout(15):
+                async with session.get(
+                    f"{self.url}/api/v1/overview",
+                    headers={"Authorization": f"Bearer {self.token}"},
+                ) as response:
+                    if response.status == 401:
+                        raise ConfigEntryAuthFailed("Invalid API key")
+                    response.raise_for_status()
+                    payload = await response.json(content_type=None)
+                    if not isinstance(payload, dict) or not isinstance(payload.get("members"), list):
+                        raise UpdateFailed("Unexpected API response")
+                    return payload
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise UpdateFailed(f"Cannot load Familieopgaver: {err}") from err
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up integration from a config entry."""
+    coordinator = FamilieopgaverCoordinator(hass, entry)
+    await coordinator.async_config_entry_first_refresh()
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Unload integration."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+    return unloaded
