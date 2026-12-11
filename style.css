@@ -195,3 +195,42 @@ details.active-reward { border-top: 0; }
 .child-reward > form { grid-area: 1 / 2; justify-self: end; }
 .reward-price { display: grid; place-items: center; }
 .reward-price:disabled { color: #445950; background: #e5eae3; cursor: default; }
+
+/* Shared troll celebrations, served from the app and reused by Home Assistant. */
+.celebration {
+  position:fixed; z-index:9999; inset:0; pointer-events:none;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; background:rgba(15,35,28,.32);
+  animation:troll-celebration-out 3s ease-in-out forwards;
+}
+.celebration img {
+  display:block; object-fit:contain; width:min(58vw,230px); height:auto;
+  filter:drop-shadow(0 6px 12px rgba(0,0,0,.2));
+  animation:troll-celebration-pop .65s cubic-bezier(.19,1.35,.35,1) both;
+}
+.celebration-approved img {width:min(70vw,300px)}
+.celebration strong {
+  font-size:clamp(1.7rem,5vw,2.4rem); color:#fff; font-weight:800;
+  text-shadow:0 2px 6px #18372f,0 0 16px #18372f;
+  text-align:center;
+}
+.celebration-stars {
+  font-size:clamp(1.5rem,5vw,2.7rem); color:#ffe49b;
+  animation:troll-celebration-pop .8s .12s both;
+}
+@keyframes troll-celebration-pop {
+  from{opacity:0;transform:translateY(25px) scale(.5) rotate(-8deg)}
+  to{opacity:1;transform:translateY(0) scale(1) rotate(0deg)}
+}
+@keyframes troll-celebration-out {
+  0%,72%{opacity:1;visibility:visible}
+  100%{opacity:0;visibility:hidden}
+}
+@media (prefers-reduced-motion:reduce) {
+  .celebration img,.celebration-stars{animation:none}
+  .celebration{animation:troll-celebration-hide 2.8s steps(1,end) forwards}
+  .celebration strong{color:#fff}
+}
+
+.reward-pending{display:inline-flex;align-items:center;font-size:.88rem;font-weight:650;color:var(--ink);padding:7px 10px;border-radius:9px;background:#e8eddc}
+@keyframes troll-celebration-hide{0%,99%{visibility:visible}100%{visibility:hidden}}

@@ -74,6 +74,37 @@ class ActionTests(unittest.TestCase):
             "redeem": "/pwa/redeem-troll.png",
         })
 
+    def test_shared_celebration_artwork_and_api(self):
+        for kind in ("complete", "requested", "approved"):
+            asset = f"/pwa/celebration-{kind}.webp"
+            filename, mime = app.PWA_ASSETS[asset]
+            self.assertEqual(mime, "image/webp")
+            picture = (app.PWA_DIR / filename).read_bytes()
+            self.assertTrue(picture.startswith(b"RIFF"))
+            self.assertEqual(picture[8:12], b"WEBP")
+        app.API_KEY = "read-only-test-token"
+        req = FakeHandler("read-only-test-token", {})
+        with app.connect() as db:
+            status, body = app.Handler.api_v1(req, db, urlsplit("/api/v1/overview"))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["celebration_icons"], {
+            kind: f"/pwa/celebration-{kind}.webp"
+            for kind in ("complete", "requested", "approved")
+        })
+
+    def test_pwa_child_redemption_also_requires_parent_approval(self):
+        with app.connect() as db, db:
+            child = db.execute("SELECT * FROM users WHERE id=?", (self.child_id,)).fetchone()
+            fields = {"id": str(self.reward_id), "request_id": "1" * 32}
+            app.mutate(db, "redeem", child, lambda key: fields.get(key, ""), {})
+            redemption = db.execute(
+                "SELECT status,paid FROM redemptions WHERE request_id=?", ("1" * 32,)
+            ).fetchone()
+            self.assertEqual(redemption["status"], "requested")
+            self.assertEqual(redemption["paid"], 5)
+            self.assertEqual(db.execute("SELECT coins FROM users WHERE id=?",
+                                        (self.child_id,)).fetchone()[0], 11)
+
     def test_reward_request_requires_parent_approval(self):
         payload = {"child_id": self.child_id, "reward_id": self.reward_id,
                    "request_id": "b" * 32}

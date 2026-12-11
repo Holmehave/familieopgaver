@@ -20,6 +20,7 @@ const FO_STYLE = `
   --fo-accent-on:var(--fluvy-accent-on-fill,var(--text-primary-color,#fff));
 }
 ha-card{
+  position:relative;
   display:flex;
   flex-direction:column;
   box-sizing:border-box;
@@ -80,6 +81,23 @@ button{
   object-fit:contain;
   pointer-events:none;
 }
+
+.celebration-overlay{
+  position:absolute;inset:0;z-index:20;display:flex;
+  align-items:center;justify-content:center;flex-direction:column;gap:7px;
+  pointer-events:none;overflow:hidden;border-radius:inherit;
+  background:color-mix(in srgb,var(--fo-surface),transparent 25%);
+  animation:fo-celebrate-fade 2.8s ease-out both;
+}
+.celebration-overlay img{max-width:min(80%,230px);max-height:42%;object-fit:contain;filter:drop-shadow(0 5px 8px #0003);animation:fo-celebrate-pop .6s cubic-bezier(.2,1.4,.4,1) both}
+.celebration-overlay.approved img{max-width:min(90%,290px);max-height:55%}
+.celebration-overlay strong{font-size:clamp(1.4rem,2vw,2rem);font-weight:800;text-align:center;color:var(--fluvy-text,var(--primary-text-color));text-shadow:0 2px 6px var(--fo-surface)}
+.celebration-stars{font-size:2rem;color:#e3aa42;animation:fo-celebrate-pop .75s both}
+@keyframes fo-celebrate-pop{from{transform:translateY(25px) scale(.5);opacity:0}to{transform:none;opacity:1}}
+@keyframes fo-celebrate-fade{0%,75%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  .celebration-overlay,.celebration-overlay img,.celebration-stars{animation:none}
+}
 button:focus-visible,summary:focus-visible{
   outline:2px solid var(--fo-accent);
   outline-offset:3px;
@@ -134,16 +152,33 @@ class FamilieopgaverBaseCard extends HTMLElement {
   async _refresh() {
     if(!this._hass || this._fetching)return;
     this._fetching=true;
+    let approved=false;
     try {
-      this._data=await this._hass.connection.sendMessagePromise({
+      const previous=this._data;
+      const updated=await this._hass.connection.sendMessagePromise({
         type:"familieopgaver/data",...(this.config.entry_id?{entry_id:this.config.entry_id}:{})
       });
+      // Only celebrate a real transition from parent request to approval,
+      // not existing historic redemptions on the dashboard's initial load.
+      if(previous && updated) {
+        const requested=new Set((previous.redemptions?.items||[])
+          .filter(x=>x.status==="requested").map(x=>String(x.id)));
+        const chosen=(updated.children||[]).find(x=>
+          this.config.child_id ? Number(x.id)===Number(this.config.child_id)
+          : String(x.name).toLocaleLowerCase("da")===String(this.config.child_name||"").toLocaleLowerCase("da"));
+        approved=Boolean(chosen && (updated.redemptions?.items||[]).some(x=>
+          requested.has(String(x.id)) && x.status==="pending" &&
+          Number(x.child_id)===Number(chosen.id)));
+      }
+      this._data=updated;
       this._error="";this._lastFetch=Date.now();
     } catch(e) {this._error="Kunne ikke hente data. Kontrollér Familieopgaver-integrationen.";}
     finally {this._fetching=false;this._render();}
+    if(approved)this._showCelebration("approved");
   }
   async _action(action,payload) {
     if(this._busy)return;
+    let success=false;
     // Both child actions go straight through the API. Parent approval is
     // handled in the separate Familieopgaver application.
     if(action==="redeem") {
@@ -158,8 +193,31 @@ class FamilieopgaverBaseCard extends HTMLElement {
       });
       this._error="";this._lastFetch=0;
       await this._refresh();
+      success=true;
     } catch(e) {this._error="Anmodningen kunne ikke sendes til Familieopgaver. Kontrollér API-forbindelsen.";}
     finally {this._busy=false;this._render();}
+    if(success)this._showCelebration(action==="complete"?"complete":"requested");
+  }
+  _showCelebration(kind) {
+    const card=this.shadowRoot?.querySelector("ha-card");
+    if(!card)return;
+    card.querySelectorAll(".celebration-overlay").forEach(x=>x.remove());
+    const overlay=foText("div","","celebration-overlay "+kind);
+    const stars=foText("div","✦ ✨ ✦","celebration-stars");
+    const picture=this._data?.["celebration_"+kind+"_image"];
+    if(typeof picture==="string" && picture.startsWith("data:image/webp;base64,")) {
+      const image=document.createElement("img");
+      image.src=picture;image.alt="";
+      image.setAttribute("aria-hidden","true");
+      overlay.append(image);
+    }
+    const label={complete:"Godt klaret!",requested:"Ønske sendt!",approved:"Belønning godkendt!"}[kind];
+    if(!label)return;
+    overlay.append(stars,foText("strong",label));
+    overlay.setAttribute("role","status");
+    overlay.setAttribute("aria-live","polite");
+    card.append(overlay);
+    setTimeout(()=>overlay.remove(),2800);
   }
   _shell(heading) {
     if(!this.shadowRoot)this.attachShadow({mode:"open"});
