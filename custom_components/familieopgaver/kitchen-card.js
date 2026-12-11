@@ -148,6 +148,26 @@ class FamilieopgaverKitchenCard extends HTMLElement {
     balance.textContent = `🪙 ${current.coins} coins`;
     header.appendChild(balance);
     article.appendChild(header);
+    if (this._hass?.user?.is_admin) {
+      const row = document.createElement("div");
+      row.className = "actions";
+      const btn = document.createElement("button");
+      btn.textContent = "Justér coins";
+      btn.onclick = () => {
+        const input = window.prompt("Antal coins (+ eller -):");
+        if (input === null) return;
+        const delta = Number(input);
+        if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 10000) {
+          this._error = "Skriv et helt tal mellem -10000 og 10000 (ikke nul).";
+          this._render();
+          return;
+        }
+        this._do("adjust-coins", current.id, 0,
+          `Justér saldoen med ${delta} coins?`, delta);
+      };
+      row.appendChild(btn);
+      article.appendChild(row);
+    }
 
     const addHeader = value => {
       const h = document.createElement("h3");
@@ -190,6 +210,10 @@ class FamilieopgaverKitchenCard extends HTMLElement {
       buttons.className = "actions";
       if (task.status === "open" && task.visible_now) {
         addButton(buttons, "Udfør", false, () => this._do("complete", current.id, task.id, "Markér opgaven som udført?"));
+        if (this._hass?.user?.is_admin) {
+          addButton(buttons, "Udfør som forælder", false, () =>
+            this._do("parent-complete", current.id, task.id, "Godkend som gennemført uden barnets adgangskode?"));
+        }
       } else if (task.status === "pending" && this._hass?.user?.is_admin) {
         addButton(buttons, "Godkend", false, () => this._do("approve", current.id, task.id, "Godkend opgaven?"));
         addButton(buttons, "Afvis", false, () => this._do("reject", current.id, task.id, "Afvis opgaven?"));
@@ -220,6 +244,72 @@ class FamilieopgaverKitchenCard extends HTMLElement {
       addButton(row, "Indløs", current.coins < reward.cost, () =>
         this._do("redeem", current.id, reward.id,
           `Køb ${reward.title} for ${reward.cost} coins?`));
+      article.appendChild(row);
+    }
+
+    addHeader("Ugens opgaver");
+    const weekly = (this._data.week?.children || []).find(c => c.id === current.id);
+    const weeklyTasks = weekly?.tasks || [];
+    if (!weeklyTasks.length) {
+      const note = document.createElement("p");
+      note.className = "empty";
+      note.textContent = "Ingen planlagte opgaver.";
+      article.appendChild(note);
+    }
+    for (const task of weeklyTasks.slice(0, 40)) {
+      const row = document.createElement("div");
+      row.className = "item";
+      const info = document.createElement("div");
+      const heading = document.createElement("strong");
+      heading.textContent = task.title;
+      info.appendChild(heading);
+      const detail = document.createElement("span");
+      detail.textContent = `${task.day} · ${task.status} · 🪙 ${task.coins}`;
+      info.appendChild(detail);
+      row.appendChild(info);
+      article.appendChild(row);
+    }
+
+    addHeader("Indløste belønninger");
+    const redemptions = (this._data.redemptions?.items || [])
+      .filter(x => x.child_id === current.id);
+    if (!redemptions.length) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = "Ingen indløsninger endnu.";
+      article.appendChild(p);
+    }
+    for (const redemption of redemptions.slice(0, 30)) {
+      const row = document.createElement("div");
+      row.className = "item";
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = redemption.title || "Belønning";
+      info.appendChild(name);
+      const detail = document.createElement("span");
+      detail.textContent = `${redemption.day} · ${redemption.status} · 🪙 ${redemption.paid}`;
+      info.appendChild(detail);
+      row.appendChild(info);
+      if (this._hass?.user?.is_admin && redemption.status === "pending") {
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        addButton(actions, "Udlevér", false, () => this._do("deliver", current.id, redemption.id,
+          "Registrér belønningen som udleveret?"));
+        addButton(actions, "Refundér", false, () => this._do("refund", current.id, redemption.id,
+          "Refundér coins for belønningen?"));
+        row.appendChild(actions);
+      }
+      article.appendChild(row);
+    }
+
+    addHeader("Historik over opgaver");
+    const completions = (this._data.completions?.items || []).filter(x => x.child_id === current.id);
+    for (const task of completions.slice(0, 30)) {
+      const row = document.createElement("div");
+      row.className = "item";
+      const label = document.createElement("div");
+      label.textContent = `${task.title || "Opgave"} · ${task.day} · ${task.status}`;
+      row.appendChild(label);
       article.appendChild(row);
     }
   }
