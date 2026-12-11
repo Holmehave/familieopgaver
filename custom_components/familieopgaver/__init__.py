@@ -13,6 +13,9 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
+from homeassistant.components.lovelace.const import LOVELACE_DATA, MODE_STORAGE
+from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.components.http import StaticPathConfig
 from .kitchen import register_websocket_commands
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -24,17 +27,76 @@ from .const import CONF_API_TOKEN, DEFAULT_SCAN_INTERVAL, DOMAIN
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR]
 
+CARD_BASE_URL = "/familieopgaver/kitchen-card.js"
+
+
+async def async_register_dashboard_resource(hass: HomeAssistant) -> None:
+    """Own one versioned Lovelace resource and migrate manual entries safely.
+
+    This updates the resource in Home Assistant's storage whenever the
+    integration version changes. Only Familieopgaver's exact card path is
+    considered; unrelated user resources are never modified.
+    """
+    lovelace = hass.data.get(LOVELACE_DATA)
+    if lovelace is None or lovelace.resource_mode != MODE_STORAGE:
+        _LOGGER.info(
+            "Automatic Familieopgaver resource updates require Lovelace storage mode; "
+            "YAML-managed Lovelace resources must be updated manually."
+        )
+        return
+
+    resources = lovelace.resources
+    if not isinstance(resources, ResourceStorageCollection):
+        return
+
+    # HA lazily loads the resource store. Read it BEFORE querying or changing
+    # entries so startup cannot overwrite the user's existing resources.
+    await resources.async_get_info()
+    integration = await async_get_integration(hass, DOMAIN)
+    version = integration.manifest.get("version")
+    if not version:
+        _LOGGER.warning("Cannot register Familieopgaver card: integration version missing")
+        return
+    desired_url = f"{CARD_BASE_URL}?v={version}"
+    matching = [
+        item for item in resources.async_items()
+        if item.get("url", "").split("?", 1)[0] == CARD_BASE_URL
+    ]
+
+    try:
+        if not matching:
+            await resources.async_create_item(
+                {"url": desired_url, "res_type": "module"}
+            )
+            _LOGGER.info("Registered Familieopgaver dashboard resource: %s", desired_url)
+            return
+
+        # Retain the oldest entry's resource ID and remove extra registrations
+        # only if they point to the exact same Familieopgaver card script.
+        primary = matching[0]
+        if primary.get("url") != desired_url or primary.get("res_type") != "module":
+            await resources.async_update_item(
+                primary["id"], {"url": desired_url, "res_type": "module"}
+            )
+            _LOGGER.info("Updated Familieopgaver dashboard resource to %s", desired_url)
+        for duplicate in matching[1:]:
+            await resources.async_delete_item(duplicate["id"])
+    except (ValueError, KeyError, RuntimeError) as err:
+        _LOGGER.warning("Unable to register Familieopgaver card resource: %s", err)
+
+
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Expose the kitchen card and register authenticated websocket commands."""
     register_websocket_commands(hass)
     await hass.http.async_register_static_paths([
         StaticPathConfig(
-            "/familieopgaver/kitchen-card.js",
+            CARD_BASE_URL,
             str(Path(__file__).with_name("kitchen-card.js")),
             False,
         )
     ])
+    await async_register_dashboard_resource(hass)
     return True
 
 
