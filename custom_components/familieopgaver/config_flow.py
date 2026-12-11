@@ -91,6 +91,7 @@ class FamilieopgaverOptionsFlow(config_entries.OptionsFlow):
             return self.async_create_entry(title="", data={
                 "child_action_token": user_input.get("child_action_token", "").strip(),
                 "parent_action_token": user_input.get("parent_action_token", "").strip(),
+                "parent_user_ids": user_input.get("parent_user_ids", "").strip(),
             })
         return self.async_show_form(
             step_id="init",
@@ -99,5 +100,6 @@ class FamilieopgaverOptionsFlow(config_entries.OptionsFlow):
                     selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
                 vol.Optional("parent_action_token", default=self.config_entry.options.get("parent_action_token", "")):
                     selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
+                vol.Optional("parent_user_ids", default=self.config_entry.options.get("parent_user_ids", "")): str,
             }),
         )
