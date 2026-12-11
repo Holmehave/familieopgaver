@@ -126,19 +126,12 @@ class FamilieopgaverBaseCard extends HTMLElement {
     } catch(e) {this._error="Kunne ikke hente data. Kontrollér Familieopgaver-integrationen.";}
     finally {this._fetching=false;this._render();}
   }
-  async _action(action,payload,question,{needsPassword=false}={}) {
+  async _action(action,payload) {
     if(this._busy)return;
-    // Task completion is one tap, with no confirmation or password.
-    // Reward purchases still require a confirmation to prevent accidental spending.
-    if(action==="redeem" && !window.confirm(question))return;
-    if(needsPassword) {
-      const password=window.prompt("Barnets adgangskode til Familieopgaver:");
-      if(password===null)return;
-      if(!password){this._error="Adgangskode mangler.";this._render();return;}
-      payload.child_password=password;
-    }
+    // Both child actions go straight through the API. Parent approval is
+    // handled in the separate Familieopgaver application.
     if(action==="redeem") {
-      // Create exactly one purchase id for this button press.
+      // Create one idempotent approval-request identifier for this press.
       payload.request_id=crypto.randomUUID().replace(/-/g,"");
     }
     this._busy=true;this._render();
@@ -149,7 +142,7 @@ class FamilieopgaverBaseCard extends HTMLElement {
       });
       this._error="";this._lastFetch=0;
       await this._refresh();
-    } catch(e) {this._error="Handlingen mislykkedes. Kontrollér adgangskode og API-nøgler.";}
+    } catch(e) {this._error="Anmodningen kunne ikke sendes til Familieopgaver. Kontrollér API-forbindelsen.";}
     finally {this._busy=false;this._render();}
   }
   _shell(heading) {
@@ -211,8 +204,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       row.append(left);
       if(task.status==="open" && task.visible_now) {
         const done=foButton("Udført",()=>this._action("complete",
-          {child_id:chosen.id,task_id:task.id},
-          `Har ${chosen.name} udført: ${task.title}?`),this._busy);
+          {child_id:chosen.id,task_id:task.id}),this._busy);
         // Asset comes from the actual Familieopgaver application over its
         // API. Preserve the text button when an older backend has no icon.
         const image=this._data.complete_icon_image;
@@ -244,9 +236,11 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       left.append(foText("div",`🪙 ${reward.cost} coins`,"meta"));
       row.append(left);
       const redeem=foButton("Indløs",()=>this._action("redeem",
-        {child_id:chosen.id,reward_id:reward.id},
-        `Indløs ${reward.title} for ${reward.cost} coins fra ${chosen.name}s saldo?`,
-        {needsPassword:true}),this._busy || chosen.coins<reward.cost);
+        {child_id:chosen.id,reward_id:reward.id}),
+        this._busy || chosen.coins<reward.cost ||
+        (this._data.redemptions?.items||[]).some(item=>
+          item.child_id===chosen.id && item.reward_id===reward.id &&
+          item.status==="requested"));
       const redeemImage=this._data.redeem_icon_image;
       if(typeof redeemImage==="string" && redeemImage.startsWith("data:image/svg+xml;base64,")) {
         const trollCoin=document.createElement("img");
