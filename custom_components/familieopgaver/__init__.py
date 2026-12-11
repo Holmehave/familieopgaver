@@ -165,8 +165,8 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                     # trusted app. Restrict resource paths to known assets.
                     action_icons = payload.get("action_icons", {})
                     known_icons = {
-                        "complete": "/pwa/thumb-troll.svg",
-                        "redeem": "/pwa/redeem-troll.svg",
+                        "complete": "/pwa/thumb-troll.png",
+                        "redeem": "/pwa/redeem-troll.png",
                     }
                     for action_name, expected_path in known_icons.items():
                         asset = action_icons.get(action_name) if isinstance(action_icons, dict) else None
@@ -175,12 +175,12 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                         if asset not in self._avatar_cache:
                             try:
                                 async with session.get(f"{self.url}{asset}") as picture:
-                                    if picture.status == 200 and picture.content_type == "image/svg+xml":
+                                    if picture.status == 200 and picture.content_type == "image/png":
                                         blob = await picture.read()
                                         if len(blob) <= 64 * 1024:
                                             encoded = base64.b64encode(blob).decode("ascii")
                                             self._avatar_cache[asset] = (
-                                                f"data:image/svg+xml;base64,{encoded}"
+                                                f"data:image/png;base64,{encoded}"
                                             )
                             except (aiohttp.ClientError, TimeoutError, ValueError):
                                 _LOGGER.warning("Unable to fetch shared %s action icon", action_name)
