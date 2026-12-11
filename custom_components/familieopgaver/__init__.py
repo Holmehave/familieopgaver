@@ -96,7 +96,12 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             False,
         )
     ])
-    await async_register_dashboard_resource(hass)
+    try:
+        await async_register_dashboard_resource(hass)
+    except Exception:
+        # A dashboard resource issue must not prevent the core API integration
+        # and its family sensors from starting.
+        _LOGGER.exception("Unable to set up Familieopgaver dashboard resource")
     return True
 
 
