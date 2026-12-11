@@ -161,6 +161,49 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                                 _LOGGER.warning("Unable to fetch avatar image")
                         if asset in self._avatar_cache:
                             child["avatar_image"] = self._avatar_cache[asset]
+                    # Task and reward icons use the exact same app-owned
+                    # WebP artwork as the avatars. Fetch unique paths once,
+                    # cache them by their canonical path, and return safe data
+                    # URIs so HTTPS kiosk screens never access Docker HTTP.
+                    artwork_items = [
+                        task
+                        for child in payload.get("children", [])
+                        for task in child.get("tasks", [])
+                        if isinstance(task, dict)
+                    ]
+                    artwork_items.extend(
+                        reward for reward in payload.get("rewards", [])
+                        if isinstance(reward, dict)
+                    )
+                    unique_paths = {
+                        item.get("icon_url") for item in artwork_items
+                        if isinstance(item.get("icon_url"), str)
+                    }
+                    for asset in unique_paths:
+                        # Accept only known task- and reward-art keys.
+                        # Do not let API data cause arbitrary HTTP requests.
+                        if not (
+                            asset.startswith("/pwa/art/task-")
+                            or asset.startswith("/pwa/art/reward-")
+                        ):
+                            continue
+                        filename = asset.removeprefix("/pwa/art/")
+                        if not filename.endswith(".webp") or not filename[:-5].replace("-", "").isalnum():
+                            continue
+                        if asset not in self._avatar_cache:
+                            try:
+                                async with session.get(f"{self.url}{asset}") as picture:
+                                    if picture.status == 200 and picture.content_type == "image/webp":
+                                        blob = await picture.read()
+                                        if len(blob) <= 256 * 1024:
+                                            encoded = base64.b64encode(blob).decode("ascii")
+                                            self._avatar_cache[asset] = f"data:image/webp;base64,{encoded}"
+                            except (aiohttp.ClientError, TimeoutError, ValueError):
+                                _LOGGER.warning("Unable to fetch Familieopgaver task/reward icon")
+                    for item in artwork_items:
+                        asset = item.get("icon_url")
+                        if asset in self._avatar_cache:
+                            item["icon_image"] = self._avatar_cache[asset]
                     # Shared action artwork is authored and served by the
                     # trusted app. Restrict resource paths to known assets.
                     action_icons = payload.get("action_icons", {})
