@@ -41,6 +41,21 @@ h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
 .tasks-section{min-height:0}
 .rewards-section{margin-top:auto;padding-top:8px}
 .rewards-section h3{margin-top:12px}
+/* One reward at a time: arrows and horizontal finger swipes. */
+.reward-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:4px;min-width:0}
+.reward-window{min-width:0;touch-action:pan-y;overflow:hidden}
+.reward-window .item{border-bottom:0;min-width:0}
+.reward-window .item>div:first-child{min-width:0}
+.reward-arrow{width:42px;min-width:42px;min-height:48px;padding:0;display:grid;place-items:center;
+  border-color:var(--fo-line);background:var(--fo-quiet);color:var(--fluvy-text,var(--primary-text-color));
+  font-size:2rem;font-weight:400;line-height:1}
+.reward-arrow:disabled{opacity:.22}
+.reward-indicators{display:flex;align-items:center;justify-content:center;gap:7px;min-height:22px;margin-top:3px}
+.reward-dot{width:8px;height:8px;border-radius:50%;background:var(--fo-line);opacity:.65}
+.reward-dot.current{width:10px;height:10px;background:var(--fo-accent);opacity:1}
+.reward-counter{font-size:.87rem;color:var(--fluvy-muted,var(--secondary-text-color));text-align:center;margin-top:3px}
+@media(max-width:430px){.reward-carousel{grid-template-columns:38px minmax(0,1fr) 38px;gap:2px}.reward-arrow{min-width:38px;width:38px}}
+
 .item>div:first-child{min-width:0;overflow-wrap:anywhere}
 @media(min-width:700px) and (max-width:1450px){.top{align-items:flex-start}.coins{font-size:1.1rem}}
 .coins{font-weight:750;font-size:1.35rem;white-space:nowrap;color:var(--fo-accent)}
@@ -303,8 +318,33 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     rewardsArea.append(foText("h3","Indløs belønninger"));
     const rewards=(this._data.rewards||[]).filter(r=>r.active &&
       (r.eligible_child_ids||[]).includes(chosen.id));
-    if(!rewards.length)rewardsArea.append(foText("p","Ingen belønninger tilgængelige.","note"));
-    for(const reward of rewards) {
+    if(!rewards.length) {
+      this._selectedRewardId=null;
+      rewardsArea.append(foText("p","Ingen belønninger tilgængelige.","note"));
+    } else {
+      // Keep each child's current selection across data updates and button
+      // redraws. Fall back gracefully when an eligible reward disappears.
+      let selected=rewards.findIndex(r=>String(r.id)===String(this._selectedRewardId));
+      if(selected<0)selected=0;
+      const reward=rewards[selected];
+      this._selectedRewardId=reward.id;
+      const goTo=(index)=>{
+        this._selectedRewardId=rewards[(index+rewards.length)%rewards.length].id;
+        this._render();
+      };
+      const carousel=foText("div","","reward-carousel");
+      carousel.setAttribute("aria-label",`Belønning ${selected+1} af ${rewards.length}`);
+      const previous=foButton("‹",()=>goTo(selected-1),rewards.length<2);
+      previous.className="reward-arrow";
+      previous.title="Forrige belønning";
+      previous.setAttribute("aria-label","Forrige belønning");
+      const next=foButton("›",()=>goTo(selected+1),rewards.length<2);
+      next.className="reward-arrow";
+      next.title="Næste belønning";
+      next.setAttribute("aria-label","Næste belønning");
+      const viewport=foText("div","","reward-window");
+      viewport.setAttribute("role","group");
+      viewport.setAttribute("aria-roledescription","belønningskarrusel");
       const row=foText("div","","item"),left=foText("div");
       left.append(foEntryTitle(reward.title,reward.icon_image));
       left.append(foText("div",`🪙 ${reward.cost}`,"meta"));
@@ -313,7 +353,8 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
         {child_id:chosen.id,reward_id:reward.id}),
         this._busy || chosen.coins<reward.cost ||
         (this._data.redemptions?.items||[]).some(item=>
-          item.child_id===chosen.id && item.reward_id===reward.id &&
+          Number(item.child_id)===Number(chosen.id) &&
+          Number(item.reward_id)===Number(reward.id) &&
           item.status==="requested"));
       const redeemImage=this._data.redeem_icon_image;
       if(typeof redeemImage==="string" && redeemImage.startsWith("data:image/png;base64,")) {
@@ -327,7 +368,37 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
         redeem.title=`Indløs ${reward.title}`;
       }
       row.append(redeem);
-      rewardsArea.append(row);
+      viewport.append(row);
+      if(rewards.length>1){
+        let start=null;
+        viewport.addEventListener("touchstart",event=>{
+          if(event.touches.length===1)
+            start={x:event.touches[0].clientX,y:event.touches[0].clientY};
+          else start=null;
+        },{passive:true});
+        viewport.addEventListener("touchend",event=>{
+          if(!start || event.changedTouches.length!==1)return;
+          const dx=event.changedTouches[0].clientX-start.x;
+          const dy=event.changedTouches[0].clientY-start.y;
+          start=null;
+          // Ignore taps and vertical scrolls; never hijack the dashboard.
+          if(Math.abs(dx)>=45 && Math.abs(dx)>Math.abs(dy)*1.3)
+            goTo(selected+(dx<0?1:-1));
+        },{passive:true});
+        viewport.addEventListener("touchcancel",()=>{start=null;},{passive:true});
+      }
+      carousel.append(previous,viewport,next);
+      rewardsArea.append(carousel);
+      if(rewards.length>1){
+        if(rewards.length<=9){
+          const dots=foText("div","","reward-indicators");
+          dots.setAttribute("aria-hidden","true");
+          for(let index=0;index<rewards.length;index++)
+            dots.append(foText("span","","reward-dot"+(index===selected?" current":"")));
+          rewardsArea.append(dots);
+        }
+        rewardsArea.append(foText("div",`${selected+1} / ${rewards.length}`,"reward-counter"));
+      }
     }
   }
 }
